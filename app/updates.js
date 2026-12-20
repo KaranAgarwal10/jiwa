@@ -165,9 +165,9 @@ class Updates {
   async install(version) {
     const target = this.offer;
     if (this.checking || !target || target.version !== version) return;
-    if (this.status.phase === "manual")
+    if (this.status?.phase === "manual")
       return this.shell.openExternal(github + "/tag/v" + target.version);
-    if (!["available", "retry", "waiting"].includes(this.status.phase)) return;
+    if (!["available", "retry", "waiting"].includes(this.status?.phase)) return;
     this.checking = true;
     try {
       if (!this.ready) {
@@ -295,7 +295,7 @@ class Updates {
             this.tr("Stop the session before restarting."),
           );
         this.beforeRestart();
-        this.updater.quitAndInstall();
+        this.updater.quitAndInstall(true, true);
       }
     } catch {
       if (manual) await this.failure();

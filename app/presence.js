@@ -48,12 +48,17 @@ class Presence {
   constructor({ state, choose, open, tr }) {
     Object.assign(this, { state, choose, open, tr });
     this.tip = "Jiwa";
+    const ours = (event) =>
+      this.menu &&
+      !this.menu.isDestroyed() &&
+      event.sender === this.menu.webContents &&
+      event.senderFrame === this.menu.webContents.mainFrame;
     ipcMain.on("menu:size", (event, height) => {
-      if (event.sender !== this.menu?.webContents) return;
+      if (!ours(event)) return;
       if (Number.isFinite(height)) this.place(Math.ceil(height));
     });
     ipcMain.on("menu:choose", (event, id) => {
-      if (event.sender !== this.menu?.webContents) return;
+      if (!ours(event)) return;
       this.menu.hide();
       if (typeof id === "string" && id) this.pick(id);
     });
@@ -177,7 +182,7 @@ class Presence {
     menu.loadFile(path.join(__dirname, "menu.html"));
   }
   place(height) {
-    if (!this.menu || !this.tray) return;
+    if (!this.menu || this.menu.isDestroyed() || !this.tray) return;
     this.menu.setBounds(
       beside(this.tray.getBounds(), { width, height }, (point) =>
         screen.getDisplayNearestPoint(point),

@@ -191,6 +191,9 @@ test("Jiwa README uses the local animated demo and Jiwa release downloads", () =
   const bytes = fs.readFileSync(path.join(current.root, gif));
   assert.equal(bytes.subarray(0, 6).toString(), "GIF89a");
   assert.ok(bytes.includes("NETSCAPE2.0"));
+  const repo = /github\.com\/([^/]+\/[^/.]+)/.exec(
+    require("../package.json").repository.url,
+  )[1];
   for (const download of [
     "Jiwa-Windows-Setup.exe",
     "Jiwa-Windows-Portable.zip",
@@ -198,8 +201,7 @@ test("Jiwa README uses the local animated demo and Jiwa release downloads", () =
   ])
     assert.ok(
       page.includes(
-        "https://github.com/AryaBandhu/jiwa/releases/latest/download/" +
-          download,
+        "https://github.com/" + repo + "/releases/latest/download/" + download,
       ),
     );
 });

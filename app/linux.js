@@ -248,8 +248,11 @@ function linux(env = process.env, exec = run) {
       } catch (error) {
         // Stop can land between key down and key up. Only release keys in
         // this shortcut, in reverse order, without the cancelled signal.
-        if (signal?.aborted)
-          await exec("xdotool", ["keyup", key, ...mods.reverse()]);
+        if (signal?.aborted) {
+          try {
+            await exec("xdotool", ["keyup", key, ...mods.reverse()]);
+          } catch {}
+        }
         throw error;
       }
     },

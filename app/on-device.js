@@ -124,6 +124,7 @@ class OnDevice {
     if (this.job || this.complete()) return;
     const controller = (this.controller = new AbortController());
     this.phase = "getting";
+    this.changed?.(this.state());
     let last = 0;
     this.job = (async () => {
       let before = 0;

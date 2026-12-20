@@ -226,7 +226,12 @@ class Portal {
       if (!this.child) throw Error(ENDED);
       const id = ++this.id;
       this.requests.set(id, { resolve, reject });
-      this.child.stdin.write(JSON.stringify({ ...values, id, op }) + "\n");
+      try {
+        this.child.stdin.write(JSON.stringify({ ...values, id, op }) + "\n");
+      } catch (error) {
+        this.requests.delete(id);
+        reject(error);
+      }
     });
   }
   async call(op, values) {

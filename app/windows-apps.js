@@ -140,7 +140,12 @@ function readApplications() {
     TMP,
     ProgramData,
   } = process.env;
-  const bin = path.join(SystemRoot, "System32", "WindowsPowerShell", "v1.0");
+  const bin = path.join(
+    SystemRoot || "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+  );
   return new Promise((resolve) => {
     require("node:child_process").execFile(
       path.join(bin, "powershell.exe"),

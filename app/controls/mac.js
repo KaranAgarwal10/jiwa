@@ -82,9 +82,11 @@ function createAdapter(lib) {
 
   function string(ref) {
     if (!ref || type(ref) !== stringType || length(ref) > 96) return "";
-    const buf = Buffer.alloc(384);
+    const buf = Buffer.alloc(385);
     if (!getString(ref, buf, buf.length, utf8)) return "";
-    const text = buf.toString("utf8", 0, buf.indexOf(0));
+    const end = buf.indexOf(0);
+    if (end < 0) return "";
+    const text = buf.toString("utf8", 0, end);
     return text.length === length(ref) ? text : "";
   }
   function flag(ref) {

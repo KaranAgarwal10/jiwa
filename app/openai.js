@@ -22,11 +22,13 @@ function input(messages) {
       content:
         typeof content === "string"
           ? content
-          : content.map((part) =>
-              part.type === "image_url"
-                ? { type: "input_image", image_url: part.image_url.url }
-                : { type: "input_text", text: part.text },
-            ),
+          : Array.isArray(content)
+            ? content.map((part) =>
+                part.type === "image_url"
+                  ? { type: "input_image", image_url: part.image_url.url }
+                  : { type: "input_text", text: part.text },
+              )
+            : "",
     };
   });
 }

@@ -559,8 +559,12 @@ const pages = {
   },
   updates() {
     return [
-      row("Jiwa " + prefs.version, "Beta", ""),
-      tip("Updates are manual in this beta."),
+      row(
+        "Jiwa " + prefs.version,
+        prefs.automaticUpdates ? "Automatic" : "Manual",
+        "",
+      ),
+      tip("Check for and install updates from the Jiwa dashboard."),
     ];
   },
 };

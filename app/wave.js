@@ -83,7 +83,14 @@ class Wave {
 }
 // Speech sits between about -50 and -15 dB. Map that range to the ridge.
 function loudness(bytes) {
-  const samples = new Int16Array(bytes.buffer ?? bytes);
+  const samples = ArrayBuffer.isView(bytes)
+    ? new Int16Array(
+        bytes.buffer,
+        bytes.byteOffset,
+        Math.floor(bytes.byteLength / 2),
+      )
+    : new Int16Array(bytes);
+  if (!samples.length) return 0;
   let power = 0;
   for (const sample of samples) power += sample * sample;
   const db = 10 * Math.log10(power / samples.length / 2 ** 30 + 1e-9);

@@ -39,10 +39,15 @@ function command() {
   for (const dir of folders.filter(Boolean)) {
     const file = join(dir, win ? "codex.exe" : "codex");
     if (existsSync(file)) {
-      const real = realpathSync(file);
+      let real;
+      try {
+        real = realpathSync(file);
+      } catch {
+        continue;
+      }
       if (!real.endsWith(".js")) return [file, []];
-      const node = join(dirname(file), "node");
-      return [existsSync(node) ? node : "node", [real]];
+      const node = join(dirname(file), win ? "node.exe" : "node");
+      return [existsSync(node) ? node : win ? "node.exe" : "node", [real]];
     }
     const js = join(dir, "node_modules", "@openai", "codex", "bin", "codex.js");
     if (win && existsSync(js)) return ["node.exe", [js]];
@@ -191,6 +196,7 @@ class Subscription {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
     this.generation = 0;
+    this.askToken = 0;
     this.rate = this.localVoice ? 16000 : 24000;
     this.server = new Transport();
     this.server.onError = (message) => this.fail(message);
@@ -293,6 +299,13 @@ class Subscription {
   async ask(text, audio, pending) {
     if (this.closed) return;
     const g = this.generation;
+    const token = ++this.askToken;
+    this.voiceTurn?.abort();
+    this.voiceTurn = null;
+    if (this.current) {
+      this.abort(this.current.id);
+      this.current = null;
+    }
     const turnController =
       audio && this.localVoice
         ? (pending?.controller ?? new AbortController())
@@ -300,7 +313,9 @@ class Subscription {
     if (turnController) this.voiceTurn = turnController;
     if (!this.threadId) this.status("Connecting to ChatGPT…");
     await this.ready;
-    if (this.closed || g !== this.generation) return;
+    const stale = () =>
+      this.closed || g !== this.generation || token !== this.askToken;
+    if (stale()) return;
     this.arm();
     if (turnController) {
       this.status("Transcribing locally…");
@@ -309,7 +324,7 @@ class Subscription {
         turnController.signal,
         pending,
       );
-      if (this.closed || g !== this.generation) return;
+      if (stale()) return;
       this.voiceTurn = null;
       if (!text) return noTranscript(this);
       this.partial?.(text);
@@ -318,35 +333,35 @@ class Subscription {
       const workflow = this.workflow?.(text);
       if (workflow) {
         const result = await workflow;
-        if (!this.closed && g === this.generation) this.done(result);
+        if (!stale()) this.done(result);
         return;
       }
       const step = this.shortcuts.match(text, this.language);
       const numbered = this.numbers?.(text);
       if (numbered) {
         const result = await numbered;
-        if (!this.closed && g === this.generation) this.done(result);
+        if (!stale()) this.done(result);
         return;
       }
       if (navigation(step)) {
         const result = await this.act(validate([step]), true);
-        if (this.closed || g !== this.generation) return;
+        if (stale()) return;
         this.shortcuts.completed(step);
         return this.done(result || "Done · " + text);
       }
       if (this.point && (await this.point(text))) {
-        if (!this.closed && g === this.generation) this.done("Marked");
+        if (!stale()) this.done("Marked");
         return;
       }
-      if (this.closed || g !== this.generation) return;
+      if (stale()) return;
       audio = null;
     }
     this.status("Looking…");
     const url = await this.frame();
-    if (this.closed || g !== this.generation) return;
+    if (stale()) return;
     this.status("Thinking…");
     const hint = this.observe && (await this.observe(url));
-    if (this.closed || g !== this.generation) return;
+    if (stale()) return;
     const input = [
       { type: "image", url },
       ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
@@ -360,7 +375,7 @@ class Subscription {
       effort: "low",
       ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
     });
-    if (g !== this.generation || this.closed) {
+    if (stale()) {
       this.abort(turn.id);
       return;
     }

@@ -18,7 +18,21 @@ env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +91,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Include the Apple silicon native module on the Intel builder
-        run: npm install --no-save --force --ignore-scripts @koromix/koffi-darwin-arm64@3.5.0
+        run: npm install --no-save --force --ignore-scripts "@koromix/koffi-darwin-arm64@$(node -p "require('./package-lock.json').packages['node_modules/koffi'].version")"
       - name: Build the disk image and zip for Apple silicon
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

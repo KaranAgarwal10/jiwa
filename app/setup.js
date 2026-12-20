@@ -403,7 +403,7 @@ const screens = {
     onConnector = ({ done, total }) => {
       if (!current()) return;
       progress.hidden = false;
-      bar.style.width = (100 * done) / total + "%";
+      bar.style.width = (total > 0 ? (100 * done) / total : 0) + "%";
       add.lastChild.textContent = tr("{done} of {total} MB", {
         done: Math.round(done / 1e6),
         total: Math.round(total / 1e6),

@@ -239,10 +239,12 @@ async function transcribe(wav, request, signal, language, tr) {
   const url = server
     ? await ready("whisper", request, signal)
     : endpoint("whisper");
+  const parts = typeof wav === "string" ? wav.split(",") : [];
+  if (parts.length < 2) throw Error("Invalid audio data.");
   const form = new FormData();
   form.append(
     "file",
-    new Blob([Buffer.from(wav.split(",")[1], "base64")], { type: "audio/wav" }),
+    new Blob([Buffer.from(parts[1], "base64")], { type: "audio/wav" }),
     "command.wav",
   );
   form.append("response_format", "json");
@@ -252,7 +254,7 @@ async function transcribe(wav, request, signal, language, tr) {
   const hint = vocabulary[token];
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([
-    signal,
+    ...(signal ? [signal] : []),
     AbortSignal.timeout(whisperTimeout),
   ]);
   const timeout = (error) =>
@@ -269,7 +271,7 @@ async function transcribe(wav, request, signal, language, tr) {
     redirect: "error",
     signal: requestSignal,
   }).catch((error) => {
-    if (error.message === "fetch failed")
+    if (error?.message === "fetch failed")
       throw Error(
         server
           ? "Voice stopped unexpectedly. Try again."

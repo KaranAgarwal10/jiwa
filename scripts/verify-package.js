@@ -21,9 +21,7 @@ module.exports = async ({
   const entries = verifySources(
     join(root, "app.asar"),
     packager.projectDir,
-    electronPlatformName === "linux"
-      ? ["assets/icon.png", "packaging/omarchy/opensky.lua"]
-      : [],
+    electronPlatformName === "linux" ? ["assets/icon.png"] : [],
   );
   const extra = entries.find(
     (s) => !/^\/(app|assets|node_modules|package\.json)(\/|$)/.test(s),
@@ -40,7 +38,17 @@ module.exports = async ({
   if (buildTool)
     throw Error("Unexpected build dependency in app: " + buildTool);
   for (const file of [
+    "/app/bar.html",
     "/app/bar-bounds.js",
+    "/app/preload.js",
+    "/app/jiwa.html",
+    "/app/jiwa.js",
+    "/app/jiwa-preload.js",
+    "/app/island.html",
+    "/app/island-preload.js",
+    "/app/pulse.html",
+    "/app/pulse-preload.js",
+    "/app/overlay.html",
     "/app/gateway-url.js",
     "/app/chat-stream.js",
     "/app/controls/worker.js",

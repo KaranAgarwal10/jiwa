@@ -271,7 +271,7 @@ public sealed class ActiveWindow {
       }
       foreach (AutomationElement button in tab.CachedChildren) {
         if (button.Cached.ControlType != ControlType.Button || !Allowed(button)) continue;
-        var name = button.Cached.Name.Trim().ToLowerInvariant();
+        var name = (button.Cached.Name ?? "").Trim().ToLowerInvariant();
         if (name != "close" && name != "close tab" && name != "बंद करें" && name != "टैब बंद करें") continue;
         var p = Center(button);
         if (p == null || !tab.Cached.BoundingRectangle.Contains(new Point(p[0],p[1]))) continue;
@@ -365,10 +365,12 @@ public sealed class ActiveWindow {
 $line = [Console]::ReadLine()
 if ($null -eq $line) { exit 0 }
 $request = ConvertFrom-Json -InputObject $line
-$view = [ActiveWindow]::new($request.self)
+$view = $null
+try { $view = [ActiveWindow]::new($request.self) } catch { if (!$request.tabs -and !$request.lookup) { exit 1 } }
 if ($request.tabs -or $request.lookup) {
   while ($null -ne $request) {
     try {
+      if ($null -eq $view) { $view = [ActiveWindow]::new($request.self) }
       if ($request.lookup) {
         if ($request.window) {
           if ($request.window -cne $view.window) { throw 'changed' }
@@ -389,7 +391,7 @@ if ($request.tabs -or $request.lookup) {
     $line = [Console]::ReadLine()
     if ($null -eq $line) { exit 0 }
     $request = ConvertFrom-Json -InputObject $line
-    $view = [ActiveWindow]::new($request.self)
+    $view = $null
   }
 }
 if ($request.window) {

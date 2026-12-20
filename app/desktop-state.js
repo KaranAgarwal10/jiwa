@@ -201,42 +201,35 @@ function macBackend(self) {
   const run = require("node:util").promisify(
     require("node:child_process").execFile,
   );
-  const script = `on run
-  set out to ""
-  tell application "System Events"
-    set frontName to name of first process whose frontmost is true
-    repeat with p in (processes whose background only is false)
-      set n to name of p
-      repeat with w in windows of p
-        set t to ""
-        try
-          set t to name of w as text
-        end try
-        set m to false
-        try
-          set m to value of attribute "AXMinimized" of w
-        end try
-        set out to out & n & tab & t & tab & m & tab & (n is frontName) & linefeed
-      end repeat
-    end repeat
-  end tell
-  return out
-end run`;
+  const script = `const se = Application("System Events");
+const front = se.processes.whose({ frontmost: true })[0]?.name() || "";
+const rows = [];
+for (const p of se.processes.whose({ backgroundOnly: false })()) {
+  const name = p.name();
+  for (const w of p.windows()) {
+    let title = "";
+    try { title = String(w.name() || ""); } catch {}
+    let minimized = false;
+    try { minimized = Boolean(w.attributes.byName("AXMinimized").value()); } catch {}
+    rows.push({ name, title, minimized, front: name === front });
+  }
+}
+JSON.stringify(rows);`;
   async function list() {
-    const { stdout } = await run("/usr/bin/osascript", ["-e", script], {
-      timeout: 2500,
-    });
-    return stdout
-      .split("\n")
-      .map((line) => line.split("\t"))
-      .filter(([name]) => name && !self.includes(name.toLowerCase()))
-      .map(([name, title, minimized, front]) => ({
+    const { stdout } = await run(
+      "/usr/bin/osascript",
+      ["-l", "JavaScript", "-e", script],
+      { timeout: 2500 },
+    );
+    return JSON.parse(stdout || "[]")
+      .filter((row) => row.name && !self.includes(row.name.toLowerCase()))
+      .map(({ name, title, minimized, front }) => ({
         id: name + "\t" + title,
         app: name.toLowerCase(),
         name,
         title: title || "",
-        minimized: minimized === "true",
-        front: front === "true",
+        minimized: !!minimized,
+        front: !!front,
       }))
       .sort((a, b) => b.front - a.front);
   }

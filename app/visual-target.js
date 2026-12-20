@@ -14,7 +14,7 @@ async function locate(image, label, signal) {
     decode: (img) => ({ ...img.getSize(), data: img.toBitmap() }),
   });
   const result = await pool.read(image, signal);
-  signal.throwIfAborted();
+  signal?.throwIfAborted?.();
   return result && matchLabel(result.words, label, result.width, result.height);
 }
 // One exact line on the entire display, then the same line at double
@@ -71,7 +71,7 @@ function ordered(items, role) {
 async function identify(guard, task, step, check, smart, note, expected) {
   const { signal } = guard;
   const same = () => {
-    signal.throwIfAborted();
+    signal?.throwIfAborted?.();
     if (expected && expected !== guard.activeWindow())
       throw Error("The active window changed.");
   };

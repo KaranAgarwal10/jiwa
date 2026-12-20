@@ -8,8 +8,8 @@
 
 Control your desktop in **Hindi, English or Hinglish**. Ask Jiwa to open an app, type a note or scroll through a page while you keep your hands free.
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/AryaBandhu/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe)
-[![Download for Mac](https://img.shields.io/badge/Download-Mac%20(Apple%20silicon)-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/AryaBandhu/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe)
+[![Download for Mac](https://img.shields.io/badge/Download-Mac%20(Apple%20silicon)-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg)
 
 <img src="media/jiwa-demo.gif" width="1000" alt="Jiwa responds to Notepad kholo, then types Kal 10 baje team meeting hai into a new note." />
 
@@ -21,13 +21,15 @@ Control your desktop in **Hindi, English or Hinglish**. Ask Jiwa to open an app,
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| **Windows 10/11** (64-bit) | [Jiwa-Windows-Setup.exe](https://github.com/AryaBandhu/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe) | Installer. Adds Jiwa to the Start menu. |
-| **Windows** (portable) | [Jiwa-Windows-Portable.zip](https://github.com/AryaBandhu/jiwa/releases/latest/download/Jiwa-Windows-Portable.zip) | Unzip anywhere and run `Jiwa.exe`. No install. |
-| **macOS** (Apple silicon) | [Jiwa-Mac-AppleSilicon.dmg](https://github.com/AryaBandhu/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg) | Open the disk image and drag Jiwa to Applications. |
+| **Windows 10/11** (64-bit) | [Jiwa-Windows-Setup.exe](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe) | Installer. Adds Jiwa to the Start menu. |
+| **Windows** (portable) | [Jiwa-Windows-Portable.zip](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Portable.zip) | Unzip anywhere and run `Jiwa.exe`. No install. |
+| **macOS** (Apple silicon) | [Jiwa-Mac-AppleSilicon.dmg](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg) | Open the disk image and drag Jiwa to Applications. |
 
-All versions are on the [Releases page](https://github.com/AryaBandhu/jiwa/releases).
+All versions are on the [Releases page](https://github.com/KaranAgarwal10/jiwa/releases).
 
-### What's new in v0.9.0
+### What's new in v0.9.1
+
+Reliability, security, and cross-platform bug-fix release. See the [v0.9.1 release notes](releases/v0.9.1.md) for details, or the [v0.9.0 command guide](releases/v0.9.0.md).
 
 Save a routine, arrange windows across displays and schedule a reminder or research task. See the [v0.9.0 command guide](releases/v0.9.0.md) for examples, recovery options and privacy settings.
 
@@ -125,7 +127,7 @@ In hands-free mode Jiwa uploads and sends as soon as you ask, so name the recipi
 You need [Node.js 22.13+](https://nodejs.org) and Git.
 
 ```bash
-git clone https://github.com/AryaBandhu/jiwa.git
+git clone https://github.com/KaranAgarwal10/jiwa.git
 cd jiwa
 npm ci
 npm start            # run Jiwa in development
@@ -133,7 +135,7 @@ npm test             # run the tests
 npx electron-builder --win   # build the Windows installer into dist/
 ```
 
-See [Testing Jiwa](TESTING.md) for the test data and desktop checks. Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.0` starts the [Windows and Mac release workflow](.github/workflows/release.yml).
+See [Testing Jiwa](TESTING.md) for the test data and desktop checks. Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.1` starts the [Windows and Mac release workflow](.github/workflows/release.yml).
 
 ---
 

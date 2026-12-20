@@ -6,7 +6,7 @@ class PCM extends AudioWorkletProcessor {
     this.offset = 0;
   }
   process(inputs) {
-    for (const sample of inputs[0][0] || []) {
+    for (const sample of inputs[0]?.[0] || []) {
       this.chunk[this.offset++] = Math.max(-1, Math.min(1, sample)) * 32767;
       if (this.offset === this.chunk.length) {
         this.port.postMessage(this.chunk.buffer);

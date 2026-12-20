@@ -41,6 +41,7 @@ async function download(
     const handle = await fs.promises.open(part, "a");
     try {
       alive();
+      if (new URL(url).protocol !== "https:") throw new DownloadError("failed");
       const response = await request(url, {
         headers: have ? { Range: `bytes=${have}-` } : {},
         signal: AbortSignal.any([stalled.signal, ...(signal ? [signal] : [])]),
@@ -52,6 +53,7 @@ async function download(
         have = 0;
       } else if (response.status !== (have ? 206 : 200))
         throw new DownloadError("failed");
+      if (!response.body) throw new DownloadError("failed");
       progress?.(have, size);
       for await (const chunk of response.body) {
         alive();
@@ -59,7 +61,8 @@ async function download(
         have += chunk.length;
         if (have > size) throw new DownloadError("changed");
         await handle.write(chunk);
-        progress?.(have, size);
+        if (!response.body) throw new DownloadError("failed");
+      progress?.(have, size);
       }
     } catch (error) {
       if (signal?.aborted) throw new DownloadError("cancelled");

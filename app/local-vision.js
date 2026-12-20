@@ -305,17 +305,21 @@ class LocalVision {
         this.arm();
         this.status("Looking…");
         await this.server();
-        const { kind } = JSON.parse(
-          await this.complete(
-            [
-              { role: "system", content: sortingRules },
-              { role: "user", content: text },
-            ],
-            false,
-            signal,
-            { schema: sorting },
-          ),
+        const sortingRaw = await this.complete(
+          [
+            { role: "system", content: sortingRules },
+            { role: "user", content: text },
+          ],
+          false,
+          signal,
+          { schema: sorting },
         );
+        let kind;
+        try {
+          ({ kind } = JSON.parse(sortingRaw));
+        } catch {
+          throw Error("The local model returned an invalid response.");
+        }
         if (signal.aborted) return;
         if (kind === "question") return await this.look(text, signal);
       }

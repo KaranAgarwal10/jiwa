@@ -566,8 +566,7 @@ class Gemini {
         this.turn !== turn ||
         turn.controller.signal.aborted ||
         turn.pending ||
-        turn.rounds ||
-        !this.collecting
+        turn.rounds
       )
         return;
       turn.settling = false;
@@ -1033,7 +1032,7 @@ class Gemini {
           input.some(
             (s) => s.text === "active" && windowOps.includes(s.action),
           ) &&
-          (!expected || expected !== this.activeTarget("active"))
+          (!expected || expected !== this.activeTarget?.("active"))
         )
           return decline(
             "The active window changed. Which window should I use?",
@@ -1052,7 +1051,7 @@ class Gemini {
           turn.launchWindow !== undefined &&
           input.some((s) => !["wait", "open", "focus"].includes(s.action)) &&
           (!turn.launchWindow ||
-            this.activeTarget(turn.launch.step.text) !== turn.launchWindow)
+            this.activeTarget?.(turn.launch.step.text) !== turn.launchWindow)
         ) {
           return decline(
             "The target window changed. Which window should I continue in?",
@@ -1060,7 +1059,7 @@ class Gemini {
         }
         if (!skip && steps.some((s) => s.action !== "wait")) {
           dispatched.push(steps);
-          turn.previous = dispatched;
+          turn.previous = (turn.previous || []).concat([steps]);
         }
         let output = skip
           ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."

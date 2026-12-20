@@ -11,8 +11,8 @@ function macAdapter() {
     timeout.unref();
     old.once("exit", () => clearTimeout(timeout));
   }
-  function invoke(method, { signal, check, ...target }) {
-    if (signal.aborted || (!worker && !["snapshot", "tabs"].includes(method)))
+  function invoke(method, { signal, check, ...target } = {}) {
+    if (signal?.aborted || (!worker && !["snapshot", "tabs"].includes(method)))
       return null;
     if (!worker) {
       worker = new Worker(require.resolve("./worker"), {
@@ -31,7 +31,7 @@ function macAdapter() {
     return new Promise((resolve) => {
       const finish = (value) => {
         current.off("message", finish).off("error", abort).off("exit", abort);
-        signal.removeEventListener("abort", abort);
+        signal?.removeEventListener("abort", abort);
         resolve(value);
       };
       const abort = () => {
@@ -39,7 +39,7 @@ function macAdapter() {
         if (current === worker) close();
         finish(null);
       };
-      signal.addEventListener("abort", abort, { once: true });
+      signal?.addEventListener("abort", abort, { once: true });
       current.once("message", finish).once("error", abort).once("exit", abort);
       current.postMessage({ method, target, aborted });
     });

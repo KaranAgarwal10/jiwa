@@ -8,7 +8,9 @@ async function catalog(request = fetch) {
     redirect: "error",
   });
   if (!response.ok) throw Error("OpenRouter model list unavailable.");
-  return routerModels((await response.json()).data);
+  const { data } = await response.json();
+  if (!Array.isArray(data)) throw Error("OpenRouter model list unavailable.");
+  return routerModels(data);
 }
 
 // Short answers matter more than long thinking for one click at a time.
@@ -22,7 +24,7 @@ class OpenRouter extends ChatCompletions {
   static stream = true;
   static label = "OpenRouter";
   static endpoint = "https://openrouter.ai/api/v1/chat/completions";
-  static headers = { "X-Title": "Opensky" };
+  static headers = { "X-Title": "Jiwa" };
   static rate = 24000;
   options() {
     return quick(this.model);

@@ -437,8 +437,13 @@ class Desktop:
         return reply.unpack()[0] / 1000
 
     def poll(self):
-        idle = self.idle()
-        self.activity.update(time.monotonic(), idle)
+        if self.stopping:
+            return False
+        try:
+            idle = self.idle()
+            self.activity.update(time.monotonic(), idle)
+        except GLib.Error:
+            pass
         return True
 
     def closed(self):
@@ -556,7 +561,10 @@ class Desktop:
                 held.insert(0, (code, position))
         finally:
             for code, position in held:
-                self.key(code, 0, position)
+                try:
+                    self.key(code, 0, position)
+                except Exception:
+                    pass
 
     def typable(self, message):
         return {"typable": self.keyboard.text(message["text"]) is not None}
@@ -649,7 +657,10 @@ def main():
         while b"\n" in pending:
             line, _, rest = bytes(pending).partition(b"\n")
             pending[:] = rest
-            handle(json.loads(line))
+            try:
+                handle(json.loads(line))
+            except Exception as error:
+                fail(describe(error))
         return True
 
     GLib.io_add_watch(

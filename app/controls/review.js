@@ -145,7 +145,12 @@ function approve(
     voice: !!listen,
     keys: globalKeys ? (mac ? "⌘ ⇧ Return" : "Ctrl + Shift + Enter") : "",
   });
-  const { picture, marker } = pictureOf(step, frame, proposal.item);
+  let picture, marker;
+  try {
+    ({ picture, marker } = pictureOf(step, frame, proposal.item));
+  } catch (error) {
+    return Promise.reject(error);
+  }
   return new Promise((resolve) => {
     const { workArea } = display || screen.getPrimaryDisplay();
     const { x, y, height } = workArea;

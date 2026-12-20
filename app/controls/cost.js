@@ -157,7 +157,7 @@ function submits(step, app) {
   return step.effect === "none" ? null : "unknown";
 }
 function key(step, app, platform) {
-  const chord = step.text.toLowerCase();
+  const chord = (step.text || "").toLowerCase();
   if (chord === "enter" || chord === "space") return submits(step, app);
   if (chord === "shift+enter") return null;
   if (/\+enter$/.test(chord)) return "send";

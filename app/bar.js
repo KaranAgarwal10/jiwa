@@ -677,9 +677,10 @@ sky.on("ui", async (name, data) => {
       break;
     case "update":
       // Progress stays where it is. Closing it doesn't stop the download.
-      if ($("sheet").dataset.kind === "update")
-        $("sheet").querySelector(".prog i").style.width = data.percent + "%";
-      else if (!data.percent) {
+      if ($("sheet").dataset.kind === "update") {
+        const fill = $("sheet").querySelector(".prog i");
+        if (fill) fill.style.width = data.percent + "%";
+      } else if (!data.percent) {
         notice({ ...data, progress: 0 });
         $("sheet").dataset.kind = "update";
       }

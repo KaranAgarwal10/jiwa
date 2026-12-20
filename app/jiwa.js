@@ -596,7 +596,10 @@ function start(adapter) {
       await adapter.setAnalytics(data);
       return state();
     }
-    if (op === "scan" || op === "install" || op === "daily") {
+    if (
+      (op === "scan" || op === "install" || op === "daily") &&
+      w.isFocused()
+    ) {
       if (op === "daily" && typeof data === "boolean") adapter.daily(data);
       if (op === "scan") await adapter.scan();
       if (op === "install" && typeof data === "string")
@@ -605,12 +608,16 @@ function start(adapter) {
     }
     if (op === "theme" && themes.includes(data)) {
       nativeTheme.themeSource = data;
-      fs.writeFileSync(themePath, data);
+      try {
+        fs.writeFileSync(themePath, data);
+      } catch {}
       return state();
     }
     if (op === "sound") {
       sound = data === true;
-      fs.writeFileSync(soundPath, sound ? "on" : "off");
+      try {
+        fs.writeFileSync(soundPath, sound ? "on" : "off");
+      } catch {}
       if (sound) {
         chimed = 0;
         chime("on");
@@ -655,6 +662,7 @@ function start(adapter) {
       return state();
     }
     if (op === "wake") {
+      if (!windows) return "Voice commands require Windows.";
       if (listener) {
         halt();
         return;
@@ -683,6 +691,7 @@ function start(adapter) {
         speaker = null;
       }
       if (op === "dictate" || !adapter.state().direct) {
+        if (!windows) return "Voice dictation requires Windows.";
         dictate();
         return;
       }

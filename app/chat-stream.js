@@ -48,7 +48,12 @@ async function* events(body, signal) {
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) throw Error("The model response was too large.");
-      let text = decoder.decode(value, { stream: true });
+      let text;
+      try {
+        text = decoder.decode(value, { stream: true });
+      } catch {
+        invalid();
+      }
       if (!text) continue;
       if (lastCR && text[0] === "\n") text = text.slice(1);
       lastCR = text.endsWith("\r");
@@ -113,6 +118,7 @@ async function readMessage(response, signal, onText, label = "the model") {
       throw Error("Invalid response from " + label + ".");
     }
     signal?.throwIfAborted();
+    if (result?.error != null || result?.type === "error") invalid();
     const choice = result?.choices?.[0];
     const message = choice?.message;
     if (!message) return message;

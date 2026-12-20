@@ -83,7 +83,7 @@ function google(key, model, preferences) {
     ],
     results: (calls, data, finished = false) => {
       if (finished) for (const call of calls) call.scheduling = "SILENT";
-      else if (data)
+      else if (data && calls.length)
         calls.at(-1).parts = [{ inlineData: { mimeType: "image/jpeg", data } }];
       return [{ toolResponse: { functionResponses: calls } }];
     },
@@ -180,6 +180,7 @@ function router(key, model, preferences) {
         case "response.output_text.delta":
           return { delta: e.delta };
         case "response.done": {
+          if (!e.response) return { error: true };
           if (e.response.status === "cancelled") return { interrupted: true };
           if (e.response.status !== "completed") return { error: true };
           const calls = e.response.output?.filter(
@@ -187,11 +188,17 @@ function router(key, model, preferences) {
           );
           if (!calls?.length) return { done: true };
           return {
-            calls: calls.map((c) => ({
-              id: c.call_id,
-              name: c.name,
-              args: c.status === "completed" ? JSON.parse(c.arguments) : null,
-            })),
+            calls: calls.map((c) => {
+              let args = null;
+              if (c.status === "completed") {
+                try {
+                  args = JSON.parse(c.arguments);
+                } catch {
+                  args = null;
+                }
+              }
+              return { id: c.call_id, name: c.name, args };
+            }),
           };
         }
         case "error":

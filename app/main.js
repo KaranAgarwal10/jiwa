@@ -765,7 +765,7 @@ function settings() {
   return {
     version: app.getVersion(),
     packaged: app.isPackaged,
-    automaticUpdates: config.automaticUpdates === true,
+    automaticUpdates: config.automaticUpdates !== false,
     updateProgress,
     provider: connection,
     configured: configured(),
@@ -2270,7 +2270,6 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         continue;
       }
       if (a === "save_screenshot") {
-        taskFiles.current = null;
         if (visibility.park()) await delay(80);
         await check();
         const image = await media("crop", { x: 0, y: 0, w: 1000, h: 1000 });
@@ -2286,6 +2285,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           directory = picked.filePaths[0];
           await check(true);
         }
+        taskFiles.current = null;
         const file = await taskFiles.save(image, s.text, signal, directory);
         result =
           "Screenshot saved in " +
@@ -2388,9 +2388,10 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         ui("record", s.seconds);
         const data = await media("record", s.seconds);
         if (token !== epoch) return;
+        if (!data) throw Error("Recording failed.");
         const file = path.join(
           app.getPath("videos"),
-          "Opensky-" + Date.now() + ".webm",
+          "Jiwa-" + Date.now() + ".webm",
         );
         await fs.promises.writeFile(file, Buffer.from(data));
         result = localOnly
@@ -3217,6 +3218,7 @@ ipcMain.on("resize", (event, width, height) => {
   position({ width, height });
 });
 ipcMain.on("stop", (event, reason) => {
+  if (!ours(event)) return;
   if (setup?.trial) return setup.failedTrial();
   if (event.sender === bar?.webContents && reason === "microphone")
     return stop("Voice stopped. Check your microphone and try again.");

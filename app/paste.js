@@ -57,7 +57,10 @@ async function owns(place, token) {
   const items = await prompt(() => place.read(), LIMIT);
   for (const item of items)
     if (item.types.includes(MARK))
-      return (await (await item.getType(MARK)).text()) === token;
+      return (
+        (await prompt(async () => (await item.getType(MARK)).text(), LIMIT)) ===
+        token
+      );
   return false;
 }
 
@@ -112,7 +115,7 @@ async function paste(
           await place.write(
             saved[i].map((record) => new ClipboardItem(record)),
           );
-        else place.clear();
+        else await place.clear();
       } catch {
         restored = false;
       }

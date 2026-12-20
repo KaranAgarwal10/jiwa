@@ -342,22 +342,27 @@ class Island {
       this.send("island:view", this.current);
     });
     win.loadFile(path.join(__dirname, "island.html"));
-    const mine = (e) => e.sender === win.webContents;
-    ipcMain.on("island:mouse", (e, over) => {
+    const mine = (e) =>
+      e.sender === win.webContents &&
+      e.senderFrame === win.webContents.mainFrame;
+    const onMouse = (e, over) => {
       if (!mine(e) || win.isDestroyed()) return;
       // Clicks reach the island only while the pointer is on it.
       win.setIgnoreMouseEvents(!over, { forward: true });
       // Before any click: whose turn it is to have the keyboard.
       if (over) this.front = frontApp();
-    });
-    ipcMain.on("island:close", (e) => {
+    };
+    const onClose = (e) => {
       if (!mine(e)) return;
       this.close();
       // The person was working in that app. × only stops Jiwa.
       const front = this.front;
       setTimeout(() => giveFront(front), 60);
-    });
-    ipcMain.on("island:open", (e) => mine(e) && this.open());
+    };
+    const onOpen = (e) => mine(e) && this.open();
+    ipcMain.on("island:mouse", onMouse);
+    ipcMain.on("island:close", onClose);
+    ipcMain.on("island:open", onOpen);
     const moved = () => {
       if (win.isDestroyed()) return;
       this.locate();
@@ -374,6 +379,11 @@ class Island {
     ])
       screen.on(name, moved);
     win.once("closed", () => {
+      clearTimeout(this.timer);
+      clearTimeout(this.hiding);
+      ipcMain.removeListener("island:mouse", onMouse);
+      ipcMain.removeListener("island:close", onClose);
+      ipcMain.removeListener("island:open", onOpen);
       for (const name of [
         "display-added",
         "display-removed",

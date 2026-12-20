@@ -49,8 +49,7 @@ class ContextMemory {
   available() {
     return (
       !!this.storage?.isEncryptionAvailable?.() &&
-      (process.platform !== "linux" ||
-        this.storage.getSelectedStorageBackend?.() !== "basic_text")
+      this.storage.getSelectedStorageBackend?.() !== "basic_text"
     );
   }
   recent() {
