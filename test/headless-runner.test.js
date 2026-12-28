@@ -427,8 +427,9 @@ function fakeSpawn(calls) {
   };
 }
 
-test("open uses fixed tables per platform without a shell", async () => {
+test("open uses fixed tables per platform without a shell", async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-open-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   fs.mkdirSync(path.join(home, "Downloads"));
   const calls = [];
   const exec = async (file, args) => calls.push([file, ...args]);
@@ -458,5 +459,4 @@ test("open uses fixed tables per platform without a shell", async () => {
     createOpen({ platform: "darwin", home, exec, run })("toString"),
     /Unsupported app/,
   );
-  fs.rmSync(home, { recursive: true });
 });

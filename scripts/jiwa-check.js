@@ -7,6 +7,11 @@ const dir = fs.mkdtempSync(
   path.join(require("node:os").tmpdir(), "jiwa-check-"),
 );
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 for (const k of Object.keys(process.env))
   if (/API_KEY|^OPENSKY_/.test(k)) delete process.env[k];
 const fail = (e) => {
@@ -75,7 +80,7 @@ async function until(fn) {
       theme === "dark",
     );
     fs.writeFileSync(
-      "Jiwa-" + theme + ".png",
+      path.join(dir, "Jiwa-" + theme + ".png"),
       (await hub.webContents.capturePage()).toPNG(),
     );
   }
@@ -100,7 +105,7 @@ async function until(fn) {
   await delay(350);
   console.log(await js("document.body.innerText.slice(-510)"));
   fs.writeFileSync(
-    "Jiwa.png",
+    path.join(dir, "Jiwa.png"),
     (await hub.webContents.capturePage()).toPNG(),
   );
   const bar = find("bar.html");
@@ -171,25 +176,28 @@ async function until(fn) {
       );
     });
   });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const view = (s) => setup.webContents.executeJavaScript(s);
-  await view(`(()=>{
+  try {
+    await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+    const view = (s) => setup.webContents.executeJavaScript(s);
+    await view(`(()=>{
  const el=document.querySelector('[aria-label="Server address"]');
  el.value='http://127.0.0.1:${server.address().port}/v1';
  el.dispatchEvent(new Event('input'));
  [...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Connect').click();
  })()`);
-  await until(() =>
-    view("document.body.innerText.includes('jiwa-vision-test')"),
-  );
-  assert.deepEqual(calls, ["/v1/models", "/v1/chat/completions"]);
-  await view(
-    "[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Continue').click()",
-  );
-  await until(() =>
-    js("document.getElementById('provider').textContent==='Custom endpoint'"),
-  );
-  server.close();
+    await until(() =>
+      view("document.body.innerText.includes('jiwa-vision-test')"),
+    );
+    assert.deepEqual(calls, ["/v1/models", "/v1/chat/completions"]);
+    await view(
+      "[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Continue').click()",
+    );
+    await until(() =>
+      js("document.getElementById('provider').textContent==='Custom endpoint'"),
+    );
+  } finally {
+    server.close();
+  }
   console.log(
     "Local endpoint discovery, synthetic image probe and selection passed",
   );

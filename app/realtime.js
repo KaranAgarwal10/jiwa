@@ -111,7 +111,14 @@ class Live {
           },
         },
       });
-      for (const { json } of this.queue) this.ws.send(json);
+      try {
+        for (const { json } of this.queue) this.ws.send(json);
+      } catch (e) {
+        this.queue = [];
+        return this.fail(
+          safeError(e?.message, "OpenAI Realtime connection failed."),
+        );
+      }
       this.queue = [];
     });
     this.ws.on("message", (data) => {
@@ -144,7 +151,7 @@ class Live {
   fail(message) {
     if (!this.closed) {
       this.close();
-      this.error(message);
+      this.error(safeError(message, "OpenAI Realtime request failed."));
     }
   }
   close() {
@@ -157,9 +164,17 @@ class Live {
   send(type, data = {}) {
     if (this.closed) return;
     const json = JSON.stringify({ type, ...data });
-    if (this.ws.readyState === 1) this.ws.send(json);
-    else if (this.queue.length < 500) this.queue.push({ type, json });
-    else this.fail("Connection timed out.");
+    if (this.ws.readyState === 1) {
+      try {
+        this.ws.send(json);
+      } catch (e) {
+        this.fail(safeError(e?.message, "OpenAI Realtime connection failed."));
+      }
+    } else if (this.ws.readyState === 0 && this.queue.length < 500) {
+      this.queue.push({ type, json });
+    } else if (this.ws.readyState === 0) {
+      this.fail("Connection timed out.");
+    }
   }
   audio(bytes) {
     this.send("input_audio_buffer.append", {
@@ -343,7 +358,11 @@ class Live {
           this.id = e.response.id;
         break;
       case "response.output_text.delta":
-        if (this.pending && this.id === e.response_id)
+        if (
+          this.pending &&
+          this.id === e.response_id &&
+          typeof e.delta === "string"
+        )
           this.status((this.reply += e.delta));
         break;
       case "response.done": {

@@ -13,7 +13,13 @@ const { question } = require("./question");
 function regionOf(image, step, marker) {
   const { width, height } = image.getSize();
   if (!width || !height) throw Error("Cannot check the current screen.");
-  if (!step.action.includes("click")) return image;
+  if (!step.action.includes("click")) {
+    if (marker) {
+      marker.left = 0;
+      marker.top = 0;
+    }
+    return image;
+  }
   const w = Math.min(240, width),
     h = Math.min(108, height);
   const x = Math.min(
@@ -25,6 +31,8 @@ function regionOf(image, step, marker) {
     Math.max(0, Math.round((step.y * height) / 1000 - h / 2)),
   );
   if (marker) {
+    marker.left = x;
+    marker.top = y;
     marker.x = Math.min(width - 1, Math.round((step.x * width) / 1000)) - x;
     marker.y = Math.min(height - 1, Math.round((step.y * height) / 1000)) - y;
   }
@@ -50,14 +58,9 @@ function patchMatches(old, current, step, ignore = []) {
     second = b.toBitmap();
   if (!first.length || first.length !== second.length) return false;
   const full = oldImg.getSize();
-  // region() reports the marker relative to the patch. Recover the patch origin.
-  const hasCoords = Number.isFinite(step.x) && Number.isFinite(step.y);
-  const left = hasCoords
-      ? Math.round((step.x * full.width) / 1000) - (origin.x ?? 0)
-      : 0,
-    top = hasCoords
-      ? Math.round((step.y * full.height) / 1000) - (origin.y ?? 0)
-      : 0;
+  // regionOf() reports the exact crop origin alongside the marker.
+  const left = origin.left ?? 0,
+    top = origin.top ?? 0;
   const boxes = (Array.isArray(ignore) ? ignore : [])
     .filter(
       (r) => r && [r.left, r.top, r.right, r.bottom].every(Number.isFinite),
@@ -114,18 +117,29 @@ function pictureOf(step, frame, item) {
   if (step.action !== "copy_region") return {};
   const image = region(frame, step),
     size = image.getSize();
+  const rawX = Number.isFinite(step.x) ? step.x : 0;
+  const rawY = Number.isFinite(step.y) ? step.y : 0;
+  const rawW = Number.isFinite(step.w) ? step.w : 1000;
+  const rawH = Number.isFinite(step.h) ? step.h : 1000;
+  const cx = Math.min(
+    size.width - 1,
+    Math.max(0, Math.floor((size.width * rawX) / 1000)),
+  );
+  const cy = Math.min(
+    size.height - 1,
+    Math.max(0, Math.floor((size.height * rawY) / 1000)),
+  );
+  const cw = Math.min(
+    size.width - cx,
+    Math.max(1, Math.floor((size.width * rawW) / 1000)),
+  );
+  const ch = Math.min(
+    size.height - cy,
+    Math.max(1, Math.floor((size.height * rawH) / 1000)),
+  );
   const picture = image
-    .crop({
-      x: Math.floor((size.width * step.x) / 1000),
-      y: Math.floor((size.height * step.y) / 1000),
-      width: Math.max(1, Math.floor((size.width * step.w) / 1000)),
-      height: Math.max(1, Math.floor((size.height * step.h) / 1000)),
-    })
-    .resize(
-      size.width * step.w > size.height * step.h
-        ? { width: 320 }
-        : { height: 180 },
-    )
+    .crop({ x: cx, y: cy, width: cw, height: ch })
+    .resize(cw > ch ? { width: 320 } : { height: 180 })
     .toDataURL();
   return { picture };
 }
@@ -154,7 +168,13 @@ function approve(
     voice: !!listen,
     keys: globalKeys ? (mac ? "⌘ ⇧ Return" : "Ctrl + Shift + Enter") : "",
   });
-  const { picture, marker } = pictureOf(step, frame, proposal.item);
+  let preview;
+  try {
+    preview = pictureOf(step, frame, proposal.item);
+  } catch {
+    return Promise.resolve(false);
+  }
+  const { picture, marker } = preview;
   return new Promise((resolve) => {
     const { workArea } = display || screen.getPrimaryDisplay();
     const { x, y, height } = workArea;
@@ -162,6 +182,9 @@ function approve(
     // the question looks like part of it.
     const center = anchor?.center ?? x + workArea.width / 2;
     const top = anchor?.top ?? y + 7;
+    const left = Math.round(
+      Math.max(x, Math.min(center - width / 2, x + workArea.width - width)),
+    );
     const panel = new BrowserWindow({
       focusable: false,
       frame: false,
@@ -173,13 +196,12 @@ function approve(
       alwaysOnTop: true,
       width,
       height: 200,
-      x: Math.round(
-        Math.max(x, Math.min(center - width / 2, x + workArea.width - width)),
-      ),
+      x: left,
       y: Math.round(top),
       webPreferences: {
         sandbox: true,
         contextIsolation: true,
+        nodeIntegration: false,
         // The hidden panel must decode the preview before it can be shown.
         backgroundThrottling: false,
         preload: path.join(__dirname, "review-preload.js"),
@@ -212,7 +234,7 @@ function approve(
         Math.max(120, Number.isFinite(size) ? Math.ceil(size) : 200),
       );
       panel.setBounds({
-        ...panel.getBounds(),
+        x: left,
         width,
         height: tall,
         y: Math.round(Math.max(y, Math.min(top, y + height - tall))),
@@ -233,6 +255,11 @@ function approve(
           onShortcut?.();
           finish(true, "allow");
         });
+      if (globalKeys && !registered && !panel.isDestroyed())
+        panel.webContents.send(
+          "how",
+          question(proposal, tr, { voice: !!listen, keys: "" }).how,
+        );
       // Start after the question is on screen. Only a whole “Allow” counts,
       // and paying, deleting and running commands can’t be allowed this way.
       voice = listen?.({

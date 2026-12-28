@@ -14,7 +14,13 @@ const icons = {
 for (const i of all("[data-icon]")) {
   const path = icons[i.dataset.icon];
   if (!path) continue;
-  i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  shape.setAttribute("d", path);
+  svg.append(shape);
+  i.replaceChildren(svg);
 }
 for (let i = 0; i < 5; i++) $("wave").append(document.createElement("b"));
 let signalFrame, pendingSignal;
@@ -73,6 +79,11 @@ async function refreshMicrophones() {
     // A first mic test may be needed before the device list is available.
   }
 }
+function isOccupied(d = current) {
+  const wake = d.wake && d.wake !== "off",
+    listening = d.voice || dictating || d.wake === "awake";
+  return !!(d.active || wake || listening || d.startingMic);
+}
 $("micInput").onchange = async () => {
   const picker = $("micInput");
   picker.disabled = true;
@@ -81,7 +92,7 @@ $("micInput").onchange = async () => {
     if (!(await action("micDevice", picker.value))) await action("state");
     await refreshMicrophones();
   } finally {
-    picker.disabled = false;
+    picker.disabled = isOccupied();
   }
 };
 navigator.mediaDevices?.addEventListener("devicechange", () => {
@@ -95,8 +106,12 @@ function tab(id) {
   if (id !== "voice") stopMicCheck();
   else refreshMicrophones();
   for (const s of all("section")) s.hidden = s.id !== id;
-  for (const b of all("nav button"))
-    b.classList.toggle("selected", b.dataset.tab === id);
+  for (const b of all("nav button")) {
+    const selected = b.dataset.tab === id;
+    b.classList.toggle("selected", selected);
+    if (selected) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
 }
 function toast(msg) {
   $("toast").hidden = false;
@@ -113,10 +128,11 @@ function mode() {
 function paintUpdate(d) {
   const { phase, version, percent } = d.update || {};
   const button = $("upgrade");
+  const pct = percent ?? 0;
   const labels = {
     checking: "Checking…",
     available: "Install & restart",
-    downloading: "Downloading " + percent + "%",
+    downloading: "Downloading " + pct + "%",
     installing: "Restarting…",
     waiting: "Restart to update",
     manual: "View release ↗",
@@ -152,9 +168,9 @@ function paintUpdate(d) {
     manual: "Click to open the release page.",
   };
   $("release").textContent = titles[phase] || label;
-  $("updatePercent").textContent = downloading ? percent + "%" : "";
+  $("updatePercent").textContent = downloading ? pct + "%" : "";
   $("updateBar").hidden = !downloading;
-  $("updateBar").value = percent || 0;
+  $("updateBar").value = pct;
   $("updateHint").textContent =
     "Jiwa " +
     (version || d.version) +
@@ -240,8 +256,17 @@ function paint(d) {
     openai: "OpenAI",
     chatgpt: "ChatGPT via Codex",
     google: "Google Gemini",
+    vercel: "Vercel AI Gateway",
+    deepseek: "DeepSeek",
+    openrouter: "OpenRouter",
+    trustedrouter: "TrustedRouter",
+    aimlapi: "AI/ML API",
     routerlive: "Gemini via OpenRouter",
     custom: "Custom endpoint",
+    here: "Local vision (llama.cpp)",
+    ollama: "Ollama",
+    studio: "LM Studio",
+    minicpm: "MiniCPM-o 4.5",
     local: "Local commands",
   };
   $("model").textContent = $("provider").textContent =
@@ -282,8 +307,11 @@ function paint(d) {
     $("mode").value = "live";
     mode();
   }
-  for (const b of all("[data-theme]"))
-    b.classList.toggle("selected", d.theme === b.dataset.theme);
+  for (const b of all("[data-theme]")) {
+    const selected = d.theme === b.dataset.theme;
+    b.classList.toggle("selected", selected);
+    b.setAttribute("aria-pressed", String(selected));
+  }
   if (d.kind === "lab") lab = true;
   if (d.kind === "dictating") dictating = true;
   if (["stop", "error", "done", "dictated"].includes(d.kind)) {
@@ -522,7 +550,8 @@ document.onkeydown = (e) => {
     e.key === "Escape" &&
     !dialog.open &&
     !e.isComposing &&
-    !["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName)
+    (e.target?.id === "prompt" ||
+      !["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName))
   )
     action("stop");
 };
@@ -668,14 +697,16 @@ function paintTasks(data) {
       el.dataset.job = job.id;
       list.insertBefore(el, list.children[i] || null);
     }
-    const key = [
+    const key = JSON.stringify([
       job.status,
       job.checked,
       job.text,
+      job.at,
       job.items.length,
+      job.items.map((item) => item.url),
       job.document?.name,
       job.email,
-    ].join("/");
+    ]);
     if (el.dataset.key !== key) {
       renderJob(el, job);
       el.dataset.key = key;

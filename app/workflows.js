@@ -123,7 +123,8 @@ async function replay(steps, { guard, run }) {
   function sameWindow(items) {
     if (
       expectedWindow &&
-      items.some((item) => item.target.window !== expectedWindow)
+      (!Array.isArray(items) ||
+        items.some((item) => item.target?.window !== expectedWindow))
     )
       throw Error("The active window changed.");
   }
@@ -202,11 +203,12 @@ async function workflow(text, options) {
   if (/^list\s+workflows(?:,?\s+please)?$/i.test(line))
     return Object.keys(workflows).sort().join(", ") || "No saved workflows";
   const match =
-    /^(save|delete|run)\s+workflow\s+([a-z][a-z0-9 -]*?)(?: (?:with (.+)|([\[{].*)))?$/i.exec(
+    /^(save|delete|run)\s+workflow\s+([a-z][a-z0-9 -]*?)(?: (?:with ([\[{].*)|with (.+)|([\[{].*)))?$/i.exec(
       line,
     );
   if (!match) throw Error("Check the workflow name and arguments.");
-  const [, operation, words, single, argument] = match;
+  const [, operation, words, jsonWith, single, rawJson] = match;
+  const argument = jsonWith || rawJson;
   const verb = operation.toLowerCase();
   if (voice && verb !== "run")
     throw Error("Type changes to saved workflows in the bar.");

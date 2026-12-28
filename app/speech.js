@@ -117,7 +117,18 @@ class Speech {
   }
   async transcript(audio, signal, pending) {
     if (pending) {
-      const text = await pending.result;
+      const link = pending.controller && signal !== pending.controller.signal;
+      const forward = link ? () => pending.controller.abort(signal.reason) : null;
+      if (forward) {
+        if (signal.aborted) forward();
+        else signal.addEventListener("abort", forward, { once: true });
+      }
+      let text;
+      try {
+        text = await pending.result;
+      } finally {
+        if (forward) signal.removeEventListener("abort", forward);
+      }
       signal.throwIfAborted();
       const { error, last } = pending;
       // A timed-out clip already used the full Whisper budget. Other failures

@@ -401,22 +401,33 @@ class Gemini {
     if (this.closed) return;
     const turn = this.begin();
     turn.preparing = true;
-    await this.connect();
-    if (!this.screen || this.turn !== turn) return;
-    const data = await this.screen.update(this.direct);
-    if (this.turn !== turn) return;
-    if (!this.screen.previous?.startsWith(jpeg))
-      throw Error("Gemini Live needs a JPEG screen frame.");
-    this.expect(turn, text);
-    const hint = this.observe && (await this.observe(this.screen.previous));
-    if (this.turn !== turn) return;
-    turn.observed = true;
-    turn.preparing = false;
-    for (const message of this.wire.text(
-      hint ? hint + "\n" + text : text,
-      data,
-    ))
-      this.send(message);
+    try {
+      await this.connect();
+      if (!this.screen || this.turn !== turn) return;
+      const data = await this.screen.update(this.direct);
+      if (this.turn !== turn) return;
+      if (!this.screen.previous?.startsWith(jpeg))
+        throw Error("Gemini Live needs a JPEG screen frame.");
+      this.expect(turn, text);
+      const hint = this.observe && (await this.observe(this.screen.previous));
+      if (this.turn !== turn) return;
+      if (this.ws?.readyState !== 1)
+        throw Error("Gemini Live is not connected.");
+      turn.observed = true;
+      turn.preparing = false;
+      for (const message of this.wire.text(
+        hint ? hint + "\n" + text : text,
+        data,
+      ))
+        this.send(message);
+    } catch (error) {
+      if (this.turn === turn) {
+        this.turn = null;
+        turn.controller.abort();
+        clearTimeout(this.timer);
+      }
+      throw error;
+    }
   }
   // Only constrain the next tool call. A transcript never triggers input by itself.
   expect(turn, raw) {
@@ -1190,7 +1201,7 @@ class Gemini {
           input.some(
             (s) => s.text === "active" && windowOps.includes(s.action),
           ) &&
-          (!expected || expected !== this.activeTarget("active"))
+          (!expected || expected !== this.activeTarget?.("active"))
         )
           return decline(
             "The active window changed. Which window should I use?",
@@ -1209,7 +1220,7 @@ class Gemini {
           turn.launchWindow !== undefined &&
           input.some((s) => !["wait", "open", "focus"].includes(s.action)) &&
           (!turn.launchWindow ||
-            this.activeTarget(turn.launch.step.text) !== turn.launchWindow)
+            this.activeTarget?.(turn.launch.step.text) !== turn.launchWindow)
         ) {
           return decline(
             "The target window changed. Which window should I continue in?",
@@ -1230,7 +1241,7 @@ class Gemini {
               "Could not verify the opened window. Which window should I move?";
           else output = await this.act(validate([turn.afterLaunch]));
           if (this.turn !== turn) return;
-        } else if (opening?.remaining && !turn.afterLaunch && !failed) {
+        } else if (opening?.remaining && !turn.afterLaunch && !failed && !skip) {
           turn.remaining = opening.remaining;
           turn.launchWindow = this.activeTarget?.(opening.step.text);
           output =

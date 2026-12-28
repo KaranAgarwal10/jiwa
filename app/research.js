@@ -3,6 +3,7 @@ const { constants } = require("node:fs");
 const { open, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { version } = require("../package.json");
+const { validateFile } = require("./task-files");
 const plain = (s, n = 700) =>
   typeof s === "string"
     ? s
@@ -47,7 +48,7 @@ async function read(source, query, signal, request) {
       "User-Agent": `JiwaDesktop/${version} (https://github.com/AryaBandhu/jiwa)`,
     },
   });
-  if (!res.ok) throw Error("Source unavailable");
+  if (!res.ok || !res.body) throw Error("Source unavailable");
   let bytes = 0;
   const chunks = [];
   for await (const chunk of res.body) {
@@ -99,7 +100,8 @@ const html = (s) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 function report(job, slides) {
   return (
     '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>' +
@@ -109,7 +111,12 @@ function report(job, slides) {
       ? "html{scroll-snap-type:y proximity}article,header{min-height:85vh;scroll-snap-align:start;break-after:page;display:grid;align-content:center;font-size:clamp(18px,2vw,30px)}"
       : "") +
     "</style><header><small>JIWA &nbsp; / &nbsp; RESEARCH &nbsp; · &nbsp; " +
-    new Date(job.finished).toISOString().slice(0, 10) +
+    (Number.isFinite(job.finished)
+      ? new Date(job.finished)
+      : new Date()
+    )
+      .toISOString()
+      .slice(0, 10) +
     "</small><h1>" +
     html(job.text) +
     "</h1><p>" +
@@ -155,12 +162,11 @@ async function save(directory, content, kind) {
 const encode = (bytes) =>
   (Buffer.from(bytes).toString("base64").match(/.{1,76}/g) || []).join("\r\n");
 async function draft(directory, job, to) {
-  if (
-    typeof to !== "string" ||
-    !/^[\w.+-]{1,64}@[a-z0-9.-]{1,160}\.[a-z]{2,24}$/i.test(to) ||
-    /[\r\n]/.test(to)
-  )
+  try {
+    validateFile({ action: "gmail_compose", text: to });
+  } catch {
     throw Error("Enter one recipient address.");
+  }
   const file = job.document;
   if (!file || !/^Jiwa-(?:report|slides)-[0-9a-f]{8}\.html$/.test(file.name))
     throw Error("Save a report or slides first.");

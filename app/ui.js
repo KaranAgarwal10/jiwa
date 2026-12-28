@@ -1,4 +1,4 @@
-// Small builders shared by Opensky's windows. Text always goes in as text, so
+// Small builders shared by Jiwa's windows. Text always goes in as text, so
 // a page, a file name or an AI reply can't add markup to these windows.
 const icon = (body) => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -23,7 +23,7 @@ const icons = {
   lock: '<rect x="5" y="10.500" width="14" height="9.500" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
   key: '<circle cx="8" cy="15" r="4.500"/><path d="m11.500 11.500 8-8M16 7l3 3"/>',
 };
-const draw = (name) => icon(icons[name]);
+const draw = (name) => icon(icons[name] || "");
 
 // h("button.btn.pri", { onclick }, "Continue")
 function h(name, props, ...children) {
@@ -35,6 +35,8 @@ function h(name, props, ...children) {
     if (value == null || value === false) continue;
     if (key.startsWith("on")) node[key] = value;
     else if (key === "style") node.style.cssText = value;
+    else if (key === "class")
+      node.classList.add(...String(value).trim().split(/\s+/).filter(Boolean));
     else node.setAttribute(key, value === true ? "" : value);
   }
   node.append(...children.flat().filter((c) => c != null && c !== false));
@@ -93,9 +95,8 @@ function toggles(title, detail, on, change, props) {
     node.disabled = true;
     try {
       await change(next);
-    } catch (error) {
+    } catch {
       node.setAttribute("aria-checked", String(!next));
-      throw error;
     } finally {
       node.disabled = false;
     }
@@ -104,15 +105,22 @@ function toggles(title, detail, on, change, props) {
 }
 // One choice at a time. Arrow keys move, as in any radio group.
 function choose(group, options, current, change) {
+  let busy = false;
   const pick = async (node, value) => {
+    if (busy) return;
+    busy = true;
     const before = options.find((o) => o.node.ariaChecked === "true");
+    const wasDisabled = options.map((o) => o.node.disabled);
+    for (const o of options) o.node.disabled = true;
     mark(value);
     node.focus();
     try {
       await change(value);
-    } catch (error) {
+    } catch {
       mark(before?.value);
-      throw error;
+    } finally {
+      options.forEach((o, i) => (o.node.disabled = wasDisabled[i]));
+      busy = false;
     }
   };
   const mark = (value) => {
@@ -128,13 +136,19 @@ function choose(group, options, current, change) {
   }
   group.setAttribute("role", "radiogroup");
   group.onkeydown = (event) => {
+    const list = options.filter((o) => !o.node.disabled);
+    if (!list.length) return;
+    const at = list.findIndex((o) => o.node === document.activeElement);
+    if (at < 0) return;
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      (event.key === "Home" ? list[0] : list[list.length - 1]).node.click();
+      return;
+    }
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
       event.key
     ];
     if (!step) return;
-    const list = options.filter((o) => !o.node.disabled);
-    const at = list.findIndex((o) => o.node === document.activeElement);
-    if (at < 0) return;
     event.preventDefault();
     const next = list[(at + step + list.length) % list.length];
     next.node.click();
@@ -177,4 +191,7 @@ const caps = (keys, kind) =>
   );
 // Errors cross from the main process with a technical prefix.
 const reason = (error) =>
-  error.message.replace(/^Error invoking remote method '[^']+': Error: /, "");
+  String(error?.message ?? error ?? "").replace(
+    /^Error invoking remote method '[^']+': Error: /,
+    "",
+  );

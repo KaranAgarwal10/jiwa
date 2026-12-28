@@ -2,11 +2,17 @@
 const path = require("node:path"),
   fs = require("node:fs"),
   assert = require("node:assert/strict");
-app.setPath(
-  "userData",
-  fs.mkdtempSync(path.join(require("node:os").tmpdir(), "jiwa-update-")),
-);
-setTimeout(() => app.exit(2), 15000).unref();
+const profile = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "jiwa-update-"));
+app.setPath("userData", profile);
+process.on("exit", () => {
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
+setTimeout(() => {
+  console.error("Update UI check timed out");
+  app.exit(2);
+}, 15000).unref();
 app
   .whenReady()
   .then(async () => {
@@ -15,7 +21,7 @@ app
       width: 920,
       height: 600,
       webPreferences: {
-        preload: path.resolve("app/jiwa-preload.js"),
+        preload: path.join(__dirname, "../app/jiwa-preload.js"),
         sandbox: true,
         contextIsolation: true,
       },
@@ -46,7 +52,7 @@ app
         d.update = { phase: "downloading", percent: 45, version: data };
       return d;
     });
-    await w.loadFile(path.resolve("app/jiwa.html"));
+    await w.loadFile(path.join(__dirname, "../app/jiwa.html"));
     const run = (s) => w.webContents.executeJavaScript(s);
     for (const label of [
       "Check for updates",

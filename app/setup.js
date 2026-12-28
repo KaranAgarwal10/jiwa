@@ -231,7 +231,9 @@ const screens = {
             tr(
               mac()
                 ? "Wrong button? Easy to fix. macOS only asks once, so the switch is now in System Settings. Opensky takes you straight to it."
-                : "Windows keeps the switch in Settings. Opensky takes you straight to it.",
+                : prefs.platform === "win32"
+                  ? "Windows keeps the switch in Settings. Opensky takes you straight to it."
+                  : "Check your system sound settings to turn the microphone back on.",
             ),
           )
         : copy(
@@ -250,7 +252,7 @@ const screens = {
         ),
       ),
     );
-    if (off) watchMicrophone();
+    if (off && mac()) watchMicrophone();
   },
   voice() {
     const roll = h(
@@ -401,9 +403,9 @@ const screens = {
     const mine = token;
     const current = () => mine === token;
     onConnector = ({ done, total }) => {
-      if (!current()) return;
+      if (!current() || !(total > 0)) return;
       progress.hidden = false;
-      bar.style.width = (100 * done) / total + "%";
+      bar.style.width = Math.min(100, (100 * done) / total) + "%";
       add.lastChild.textContent = tr("{done} of {total} MB", {
         done: Math.round(done / 1e6),
         total: Math.round(total / 1e6),
@@ -466,6 +468,23 @@ const screens = {
     );
     const mine = token;
     const gb = (bytes) => (bytes / 1e9).toFixed(1);
+    const showLocalError = (error) => {
+      if (mine !== token) return;
+      $("sub").textContent = tr(reason(error));
+      next.disabled = false;
+      next.textContent = tr("Try again");
+      next.onclick = () =>
+        sky.invoke("onDevice", "check").then(update, showLocalError);
+    };
+    const continueLocal = async () => {
+      next.disabled = true;
+      try {
+        await use();
+        if (mine === token) after();
+      } catch (error) {
+        showLocalError(error);
+      }
+    };
     const update = (state) => {
       if (mine !== token) return;
       const { memory: ram, storage: free, needs } = state;
@@ -493,21 +512,15 @@ const screens = {
         model.state("ok", tr("Ready"));
         bar.style.width = "100%";
         next.textContent = tr("Continue");
-        next.onclick = async () => {
-          next.disabled = true;
-          await use();
-          after();
-        };
+        next.onclick = continueLocal;
       } else if (state.state === "getting") {
         model.state("go", amount);
         next.textContent = tr("Continue while it downloads");
-        next.onclick = async () => {
-          await use();
-          after();
-        };
+        next.onclick = continueLocal;
       } else if (state.state === "checking") {
         model.state("go", tr("Checking"));
         next.textContent = tr("Continue while it downloads");
+        next.onclick = continueLocal;
       } else {
         const stopped = ["stopped", "failed", "changed"].includes(state.state);
         model.state(
@@ -536,7 +549,9 @@ const screens = {
           next.onclick = () => go("ai");
         } else
           next.onclick = () =>
-            sky.invoke("onDevice", room ? "download" : "check").then(update);
+            sky
+              .invoke("onDevice", room ? "download" : "check")
+              .then(update, showLocalError);
       }
     };
     const use = async () => {
@@ -546,7 +561,11 @@ const screens = {
       });
     };
     download = update;
-    update(await sky.invoke("onDevice", "check"));
+    try {
+      update(await sky.invoke("onDevice", "check"));
+    } catch (error) {
+      showLocalError(error);
+    }
   },
   key() {
     let service,
@@ -1171,12 +1190,17 @@ async function micSettings() {
 }
 // macOS doesn't tell apps about the switch, so look for it.
 async function watchMicrophone() {
+  if (!mac()) return;
   const mine = token;
   while (mine === token) {
     await pause(800);
-    prefs = await sky.invoke("settings");
-    if (mine === token && mac() && prefs.permissions.mic === "ready")
-      return go("voice");
+    if (mine !== token) return;
+    try {
+      prefs = await sky.invoke("settings");
+    } catch {
+      continue;
+    }
+    if (mine === token && prefs.permissions.mic === "ready") return go("voice");
   }
 }
 function voiceTrouble(error, mine) {
@@ -1314,14 +1338,18 @@ sky.on((name, data) => {
   else if (name === "ended" && step === "practice") {
     if (["done", "reply"].includes(data) && !taskDone) coach(true);
   } else if (name === "granted" && step === "access") {
-    sky.invoke("settings").then((next) => {
-      prefs = next;
-      const { input, screen } = prefs.permissions;
-      go("access");
-      // The second list follows by itself.
-      if (data === "ctl" && input === "ready" && screen !== "ready")
-        openAccess("scr");
-    });
+    sky.invoke("settings").then(
+      (next) => {
+        prefs = next;
+        if (step !== "access") return;
+        const { input, screen } = prefs.permissions;
+        go("access");
+        // The second list follows by itself.
+        if (data === "ctl" && input === "ready" && screen !== "ready")
+          openAccess("scr");
+      },
+      () => {},
+    );
   }
 });
 $("close").onclick = () => sky.send("close");
@@ -1360,5 +1388,17 @@ Promise.all([sky.invoke("settings"), sky.invoke("setup", "begin")]).then(
     start = wanted.step;
     const first = wanted.step || "welcome";
     go(screens[first] ? first : "welcome");
+  },
+  (error) => {
+    const text = reason(error);
+    announce(text);
+    view.replaceChildren(
+      h(
+        ".copy.top",
+        null,
+        h("h1", { tabindex: "-1" }, tr("That didn’t work")),
+        h("p.sub", null, text),
+      ),
+    );
   },
 );

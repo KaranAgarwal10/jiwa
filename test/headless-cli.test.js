@@ -856,11 +856,21 @@ test("typing waits for focus to return from the terminal, or sends nothing", asy
   assert.match(stays.stderr(), /Waiting until the target[^]*target changed/);
 
   const back = screenDesk();
+  const readBackFocus = back.screen.focus;
+  let backWaiting = false;
+  let backWaits = 0;
+  back.screen.focus = async () => {
+    if (backWaiting && ++backWaits === 2) {
+      backWaiting = false;
+      back.state.focus = "editor";
+    }
+    return readBackFocus();
+  };
   const returns = harness({
     ...back,
     ...during(() => {
       back.state.focus = "terminal";
-      setTimeout(() => (back.state.focus = "editor"), 15);
+      backWaiting = true;
     }),
     argv: ["x"],
     ask: model([{ action: "type", text: "hunter2" }]),
@@ -900,11 +910,21 @@ test("a covered click target waits, then runs once it is visible again", async (
   assert.deepEqual(covered.log, []);
 
   const moved = screenDesk();
+  const readMovedCrop = moved.screen.crop;
+  let movedWaiting = false;
+  let movedWaits = 0;
+  moved.screen.crop = async (...args) => {
+    if (movedWaiting && ++movedWaits === 2) {
+      movedWaiting = false;
+      moved.state.patch = "button";
+    }
+    return readMovedCrop(...args);
+  };
   const returns = harness({
     ...moved,
     ...during(() => {
       moved.state.patch = "terminal";
-      setTimeout(() => (moved.state.patch = "button"), 15);
+      movedWaiting = true;
     }),
     argv: ["x"],
     ask: model([{ action: "click", x: 500, y: 500 }]),
@@ -930,11 +950,21 @@ test("typing aimed at the terminal that approves it sends nothing", async () => 
 test("focus moving away mid-batch stops the remaining typing", async () => {
   const d = screenDesk();
   d.state.typed = "dialog";
+  const readDFocus = d.screen.focus;
+  let dWaiting = false;
+  let dWaits = 0;
+  d.screen.focus = async () => {
+    if (dWaiting && ++dWaits === 2) {
+      dWaiting = false;
+      d.state.focus = "editor";
+    }
+    return readDFocus();
+  };
   const run = harness({
     ...d,
     ...during(() => {
       d.state.focus = "terminal";
-      setTimeout(() => (d.state.focus = "editor"), 15);
+      dWaiting = true;
     }),
     argv: ["x"],
     ask: model([
@@ -952,14 +982,34 @@ test("focus moving away mid-batch stops the remaining typing", async () => {
 // is answered, then the user goes back to the window they were in.
 function answering(d, answers = []) {
   const shown = [];
+  let waiting = false;
+  let back;
+  let waits = 0;
+  let inner = d.screen.focus;
+  Object.defineProperty(d.screen, "focus", {
+    configurable: true,
+    enumerable: true,
+    get: () => async () => {
+      if (waiting && ++waits === 2) {
+        waiting = false;
+        waits = 0;
+        d.state.focus = back;
+      }
+      return inner();
+    },
+    set: (fn) => {
+      inner = fn;
+    },
+  });
   return {
     shown,
     async approve(steps) {
       shown.push(steps);
       if (answers[shown.length - 1] === false) throw Error("Action cancelled");
-      const back = d.state.focus;
+      back = d.state.focus;
       d.state.focus = "terminal";
-      setTimeout(() => (d.state.focus = back), 15);
+      waits = 0;
+      waiting = true;
     },
   };
 }

@@ -757,6 +757,51 @@ const korean = {
     "로컬 Whisper가 {seconds}초 안에 응답하지 않았습니다. 더 짧은 명령이나 더 작은 Whisper 모델을 사용하세요.",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "로컬 모델이 {seconds}초 안에 응답하지 않았습니다. 더 작은 모델을 사용하거나 요청을 줄여 보세요.",
+  "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
+    "인증 정보, 쿼리 또는 프래그먼트 없이 https://gateway.example.com/v1 같은 기본 URL을 입력하세요.",
+  "Enter the base URL without repeated /chat/completions paths.":
+    "/chat/completions 경로를 중복하지 말고 기본 URL을 입력하세요.",
+  "Install a local vision model in Ollama.":
+    "Ollama에 로컬 비전 모델을 설치하세요.",
+  "Start Ollama to list installed models.":
+    "설치된 모델 목록을 보려면 Ollama를 시작하세요.",
+  "This Studio model can’t see the screen. For Qwen4, choose 10 GB Memory Saver or turn it off.":
+    "이 Studio 모델은 화면을 볼 수 없습니다. Qwen4에서는 10 GB Memory Saver를 선택하거나 끄세요.",
+  "Paused · You took control": "일시 정지 · 직접 조작하셨습니다",
+  "Unknown connection.": "알 수 없는 연결 방식입니다.",
+  "Use a locally installed model.": "로컬에 설치된 모델을 사용하세요.",
+  "Select a supported Gemini Live model.":
+    "지원되는 Gemini Live 모델을 선택하세요.",
+  "The environment key is active.": "환경 변수 키가 사용 중입니다.",
+  "Choose Vercel AI Gateway for this key.":
+    "이 키를 사용하려면 Vercel AI Gateway를 선택하세요.",
+  "Use a Vercel AI Gateway API key.":
+    "Vercel AI Gateway API 키를 사용하세요.",
+  "Choose OpenRouter for this key.":
+    "이 키를 사용하려면 OpenRouter를 선택하세요.",
+  "Use an OpenRouter key beginning with sk-or-.":
+    "sk-or-로 시작하는 OpenRouter 키를 사용하세요.",
+  "Use a Gemini API key from Google AI Studio.":
+    "Google AI Studio에서 발급한 Gemini API 키를 사용하세요.",
+  "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
+    "시스템 키 저장소를 잠금 해제하거나 OPENSKY_CUSTOM_BASE_URL 및 OPENSKY_CUSTOM_API_KEY를 모두 설정하세요.",
+  "Unexpected sign-in location.": "예기치 않은 로그인 주소입니다.",
+  "Microphone access is restricted by this Mac’s policy.":
+    "이 Mac의 정책으로 마이크 접근이 제한되어 있습니다.",
+  "Turn on Opensky in System Settings → Privacy & Security → Microphone. Then quit and reopen Opensky.":
+    "시스템 설정 → 개인정보 보호 및 보안 → 마이크에서 Opensky를 켠 뒤 Opensky를 종료하고 다시 여세요.",
+  "Check your system sound settings to turn the microphone back on.":
+    "시스템 사운드 설정에서 마이크를 다시 켜세요.",
+  "Close browser tabs ({target})?": "브라우저 탭({target})을(를) 닫을까요?",
+  "Check for unsaved work. Jiwa will click the tab close button.":
+    "저장하지 않은 작업이 있는지 확인하세요. Jiwa가 탭 닫기 버튼을 클릭합니다.",
+  "Close the {target} window?": "{target} 창을 닫을까요?",
+  "Check for unsaved work. Jiwa will not force quit.":
+    "저장하지 않은 작업이 있는지 확인하세요. Jiwa는 강제 종료하지 않습니다.",
+  "Save a screenshot?": "스크린샷을 저장할까요?",
+  "Save the primary screen as a PNG in {folder}.":
+    "기본 화면을 PNG로 {folder}에 저장합니다.",
+  "a folder you choose": "선택한 폴더",
 };
 
 const simplifiedChinese = {
@@ -1524,6 +1569,24 @@ const simplifiedChinese = {
     "本地 Whisper 超过 {seconds} 秒未完成识别。请缩短指令或换用更小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本地模型超过 {seconds} 秒未回复。请换用更小的模型或缩短请求。",
+  "Use GNOME, Hyprland or an X11 session.":
+    "请使用 GNOME、Hyprland 或 X11 会话。",
+  "Choose a display and turn on “Allow Remote Interaction”.":
+    "请选择一个显示器并开启“允许远程交互”。",
+  "Uses the same GNOME permission as desktop control.":
+    "使用与桌面控制相同的 GNOME 权限。",
+  "Check your system sound settings to turn the microphone back on.":
+    "请在系统声音设置中重新开启麦克风。",
+  "Close browser tabs ({target})?": "要关闭浏览器标签页（{target}）吗？",
+  "Check for unsaved work. Jiwa will click the tab close button.":
+    "请检查是否有未保存的内容。Jiwa 会点击标签页关闭按钮。",
+  "Close the {target} window?": "要关闭 {target} 窗口吗？",
+  "Check for unsaved work. Jiwa will not force quit.":
+    "请检查是否有未保存的内容。Jiwa 不会强制退出。",
+  "Save a screenshot?": "要保存截图吗？",
+  "Save the primary screen as a PNG in {folder}.":
+    "将主屏幕以 PNG 格式保存到{folder}。",
+  "a folder you choose": "你选择的文件夹",
 };
 
 const traditionalChinese = {
@@ -2292,6 +2355,24 @@ const traditionalChinese = {
     "本機 Whisper 超過 {seconds} 秒仍未完成辨識。請縮短指令或改用較小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
+  "Use GNOME, Hyprland or an X11 session.":
+    "請使用 GNOME、Hyprland 或 X11 工作階段。",
+  "Choose a display and turn on “Allow Remote Interaction”.":
+    "請選擇一個顯示器並開啟「允許遠端互動」。",
+  "Uses the same GNOME permission as desktop control.":
+    "使用與桌面控制相同的 GNOME 權限。",
+  "Check your system sound settings to turn the microphone back on.":
+    "請在系統聲音設定中重新開啟麥克風。",
+  "Close browser tabs ({target})?": "要關閉瀏覽器分頁（{target}）嗎？",
+  "Check for unsaved work. Jiwa will click the tab close button.":
+    "請檢查是否有未儲存的內容。Jiwa 會點擊分頁關閉按鈕。",
+  "Close the {target} window?": "要關閉 {target} 視窗嗎？",
+  "Check for unsaved work. Jiwa will not force quit.":
+    "請檢查是否有未儲存的內容。Jiwa 不會強制結束。",
+  "Save a screenshot?": "要儲存截圖嗎？",
+  "Save the primary screen as a PNG in {folder}.":
+    "將主螢幕以 PNG 格式儲存到{folder}。",
+  "a folder you choose": "你選擇的資料夾",
 };
 
 const translations = {

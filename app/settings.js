@@ -259,6 +259,7 @@ const pages = {
     });
     sky.invoke("models").then(
       (models) => {
+        if (page !== "models") return;
         find.oninput = () => {
           const query = find.value.trim().toLowerCase();
           const shown = models
@@ -284,7 +285,10 @@ const pages = {
         };
         find.oninput();
       },
-      (error) => list.replaceChildren(tip(tr(reason(error)), "warn")),
+      (error) => {
+        if (page !== "models") return;
+        list.replaceChildren(tip(tr(reason(error)), "warn"));
+      },
     );
     return [find, list];
   },
@@ -617,6 +621,7 @@ async function onShortcutKey(event) {
   const result = await sky
     .invoke("shortcut", "change", [...held, key].join("+"))
     .catch(() => ({ error: "unsuitable" }));
+  if (page !== "shortcut") return;
   if (!result?.error) return go("shortcut");
   const owner =
     result.owner === "input"
@@ -652,7 +657,16 @@ function cancelRecording() {
   go("shortcut");
 }
 async function recordShortcut() {
-  await sky.invoke("shortcut", "record");
+  try {
+    await sky.invoke("shortcut", "record");
+  } catch (error) {
+    if (page === "shortcut") fail(error);
+    return;
+  }
+  if (page !== "shortcut") {
+    sky.invoke("shortcut", "cancel").catch(() => {});
+    return;
+  }
   recording = true;
   const box = caps([], "rec");
   box.append(tr("Press the keys you want"));

@@ -15,6 +15,8 @@ app.commandLine.appendSwitch("disable-gpu-shader-disk-cache");
 const { isLoud } = require("../app/speech");
 
 function clip(text) {
+  if (process.platform !== "win32" || !process.env.SystemRoot)
+    throw Error("Synthetic speech generation requires Windows PowerShell.");
   const script = `
     $ErrorActionPreference = "Stop"
     Add-Type -AssemblyName System.Speech

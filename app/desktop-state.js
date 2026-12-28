@@ -129,11 +129,11 @@ function windowsBackend(self) {
     "Shell_SecondaryTrayWnd",
     "Windows.UI.Core.CoreWindow",
   ]);
-  const handles = new Map();
+  let handles = new Map();
   function list() {
     const found = [],
-      seen = new Set();
-    handles.clear();
+      seen = new Set(),
+      nextHandles = new Map();
     for (let h = top(null); h && found.length < 40; h = next(h, 2)) {
       const id = key(h);
       if (seen.has(id) || seen.size > 4096) break;
@@ -147,7 +147,7 @@ function windowsBackend(self) {
       const process = identify(h);
       const app = process?.id.toLowerCase() || "";
       if (!app || self.includes(app)) continue;
-      handles.set(id, h);
+      nextHandles.set(id, h);
       const isFrame = app === "applicationframehost.exe";
       const child = isFrame
         ? childWindow(h, null, "Windows.UI.Core.CoreWindow", null)
@@ -163,6 +163,7 @@ function windowsBackend(self) {
         minimized: !!iconic(h),
       });
     }
+    handles = nextHandles;
     return found;
   }
   // Restore the chosen window before asking for focus. If another app takes
@@ -206,22 +207,36 @@ function macBackend(self) {
   const run = require("node:util").promisify(
     require("node:child_process").execFile,
   );
-  const script = `on run
+  const script = `on clean(s)
+  set oldDelims to AppleScript's text item delimiters
+  repeat with ch in {tab, return, linefeed}
+    set AppleScript's text item delimiters to contents of ch
+    set parts to text items of s
+    set AppleScript's text item delimiters to " "
+    set s to parts as text
+  end repeat
+  set AppleScript's text item delimiters to oldDelims
+  return s
+end clean
+on run
   set out to ""
   tell application "System Events"
-    set frontName to name of first process whose frontmost is true
+    set frontName to ""
+    try
+      set frontName to name of first process whose frontmost is true
+    end try
     repeat with p in (processes whose background only is false)
       set n to name of p
       repeat with w in windows of p
         set t to ""
         try
-          set t to name of w as text
+          set t to my clean(name of w as text)
         end try
         set m to false
         try
           set m to value of attribute "AXMinimized" of w
         end try
-        set out to out & n & tab & t & tab & m & tab & (n is frontName) & linefeed
+        set out to out & my clean(n as text) & tab & t & tab & m & tab & (n is frontName) & linefeed
       end repeat
     end repeat
   end tell

@@ -72,7 +72,10 @@ let desktopApps = new Map();
 const displayName = (value) => value.trim().toLowerCase().replace(/\s+/g, " ");
 function indexDesktopApps(rows) {
   const index = new Map();
-  for (const { Name, Target, Arguments: args } of rows) {
+  if (!Array.isArray(rows)) return index;
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const { Name, Target, Arguments: args } = row;
     if (typeof Name !== "string") continue;
     const key = displayName(Name);
     if (
@@ -103,7 +106,10 @@ function indexDesktopApps(rows) {
 }
 function indexStoreApps(rows) {
   const index = new Map();
-  for (const { Name, AppID } of rows) {
+  if (!Array.isArray(rows)) return index;
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const { Name, AppID } = row;
     if (typeof Name !== "string" || typeof AppID !== "string") continue;
     const key = Name.trim().toLowerCase().replace(/\s+/g, " ");
     if (
@@ -140,6 +146,7 @@ function readApplications() {
     TMP,
     ProgramData,
   } = process.env;
+  if (!SystemRoot) return Promise.resolve();
   const bin = path.join(SystemRoot, "System32", "WindowsPowerShell", "v1.0");
   return new Promise((resolve) => {
     require("node:child_process").execFile(
@@ -192,7 +199,7 @@ ConvertTo-Json -InputObject @($rows) -Compress`,
   });
 }
 const normalizeName = (name) =>
-  typeof name === "string" ? name.trim().toLowerCase() : name;
+  typeof name === "string" ? displayName(name) : name;
 const storeId = (name) => {
   const key = normalizeName(name);
   return (
@@ -254,7 +261,8 @@ async function openWindowsApp(
     browserURL,
   } = {},
 ) {
-  if (typeof name === "string") name = name.trim().toLowerCase();
+  if (typeof name !== "string") throw Error("Unsupported app");
+  name = displayName(name);
   if (!isWindowsApp(name)) throw Error("Unsupported app");
   const app = Object.hasOwn(apps, name)
     ? apps[name]

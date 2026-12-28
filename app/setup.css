@@ -156,10 +156,10 @@ h1 {
   top: 56px;
 }
 .bright .copy h1 {
-  color: var(--color-on-light);
+  color: var(--color-text);
 }
 .bright .copy .sub {
-  color: var(--color-on-light-2);
+  color: var(--color-text-2);
 }
 .foot {
   align-items: center;
@@ -197,8 +197,8 @@ h1 {
   border-radius: var(--radius-pill);
 }
 .bright .rnd.back {
-  background: color-mix(in srgb, var(--color-on-light) 12%, transparent);
-  color: var(--color-on-light);
+  background: var(--color-fill);
+  color: var(--color-text);
 }
 .stage {
   display: grid;
@@ -393,9 +393,11 @@ h1 {
     var(--color-accent) 55%,
     var(--color-indigo)
   );
+  color: var(--color-text);
   flex-direction: column;
   grid-row: 1 / 4;
   padding: 26px;
+  position: relative;
 }
 .way.big > svg {
   color: var(--color-text);
@@ -411,6 +413,14 @@ h1 {
   font-size: var(--size-body);
   margin-top: 4px;
 }
+@media (prefers-color-scheme: light) {
+  .bright .foot .btn.pri,
+  .way.big,
+  .way.big > svg,
+  .way.big small {
+    color: var(--color-on-light);
+  }
+}
 .way em {
   background: var(--color-fill-hover);
   border-radius: var(--radius-card);
@@ -421,9 +431,6 @@ h1 {
   position: absolute;
   right: 20px;
   top: 24px;
-}
-.way.big {
-  position: relative;
 }
 
 /* Cards */
@@ -578,7 +585,7 @@ h1 {
 }
 .tog {
   align-items: center;
-  color: var(--color-on-light);
+  color: var(--color-text);
   display: flex;
   font-size: var(--size-label);
   font-weight: 550;

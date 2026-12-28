@@ -67,6 +67,8 @@ function parse(argv) {
   } catch (e) {
     throw usageError(e.message);
   }
+  if (parsed.positionals.length && !parsed.values.help && !parsed.positionals.join(" ").trim())
+    throw usageError("Enter a request.");
   return { ...parsed.values, request: parsed.positionals.join(" ").trim() };
 }
 
@@ -152,7 +154,11 @@ function reporter({ json, stdout, stderr }) {
     }
     const text = describe(event);
     const skip =
-      event.type === "status" && previous && text.startsWith(previous);
+      event.type === "status" &&
+      previous &&
+      text.startsWith(previous) &&
+      text !== previous &&
+      !text.slice(previous.length).startsWith("…");
     previous = event.type === "status" ? text : "";
     if (!skip) print(stderr, text);
   };
@@ -326,7 +332,9 @@ function createSession({
         });
       } catch (e) {
         if (!e.retarget || signal.aborted) throw e;
-        rest = target.steps.slice(target.steps.indexOf(e.retarget));
+        const index = target.steps.indexOf(e.retarget);
+        if (index < 0) throw e;
+        rest = target.steps.slice(index);
         callbacks.status(
           "The target changed after a click. Asking about the rest…",
         );
@@ -363,6 +371,11 @@ function createSession({
       return !!current;
     },
     run(text) {
+      if (current)
+        return Promise.resolve({
+          ok: false,
+          message: "Paused · Another request is pending.",
+        });
       return new Promise((resolve) => {
         const request = (current = {
           controller: new AbortController(),
@@ -421,32 +434,86 @@ async function main({
   }
   const emit = reporter({ json: options.json, stdout, stderr });
   const { approve = terminalApprover() } = deps;
-  let session, input;
+  const oneShot = !!options.request;
+  let session, input, approvalWaiter;
+  const lineQueue = [];
+  let lineWaiter = null;
+  let inputClosed = false;
+  const readSharedLine = (signal) =>
+    new Promise((resolve, reject) => {
+      const cleanup = () => {
+        signal?.removeEventListener("abort", abort);
+        if (approvalWaiter === waiter) approvalWaiter = null;
+      };
+      const abort = () => {
+        cleanup();
+        reject(Error("Cancelled"));
+      };
+      const waiter = {
+        resolve: (line) => {
+          cleanup();
+          resolve(line);
+        },
+        close: () => {
+          cleanup();
+          resolve("");
+        },
+      };
+      if (signal?.aborted) return abort();
+      if (inputClosed) return resolve("");
+      approvalWaiter = waiter;
+      signal?.addEventListener("abort", abort, { once: true });
+    });
   try {
     session = createSession({
       provider,
       emit,
       slow: options.slow,
       ...deps,
-      // When stdin is the terminal too, don't let it read the answer.
-      async approve(...args) {
-        const reading = input && !input.closed;
-        if (reading) input.pause();
-        try {
-          return await approve(...args);
-        } finally {
-          if (reading && !input.closed) input.resume();
-        }
+      // When stdin is the terminal too, route the line through the single
+      // readline interface so approval codes never leak as REPL commands.
+      async approve(steps, signal) {
+        if (input && !input.closed)
+          return approve(steps, signal, readSharedLine);
+        return approve(steps, signal);
       },
     });
   } catch (e) {
     stderr.write(e.message + "\n");
     return 1;
   }
-  const oneShot = !!options.request;
   input = oneShot
     ? null
     : createInterface({ input: stdin, terminal: false, crlfDelay: Infinity });
+  if (input) {
+    input.on("line", (line) => {
+      if (approvalWaiter) {
+        approvalWaiter.resolve(line);
+        return;
+      }
+      if (lineWaiter) {
+        const w = lineWaiter;
+        lineWaiter = null;
+        w(line);
+      } else lineQueue.push(line);
+    });
+    input.on("close", () => {
+      inputClosed = true;
+      if (approvalWaiter) approvalWaiter.close();
+      if (lineWaiter) {
+        const w = lineWaiter;
+        lineWaiter = null;
+        w(null);
+      }
+    });
+  }
+  const nextLine = () => {
+    if (lineQueue.length) return Promise.resolve(lineQueue.shift());
+    if (inputClosed) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      lineWaiter = resolve;
+    });
+  };
   let code = 0,
     exiting = false,
     cancelledAt = -Infinity;
@@ -463,13 +530,23 @@ async function main({
   };
   signals.on("SIGINT", interrupt);
   try {
-    for await (const line of input ?? [options.request]) {
-      if (exiting) break;
-      const text = line.trim();
-      if (!text) continue;
-      const result = await session.run(text);
-      if (!result.ok)
-        code = result.exit ?? (result.cancelled && oneShot ? 130 : 1);
+    if (oneShot) {
+      const text = options.request.trim();
+      if (text) {
+        const result = await session.run(text);
+        if (!result.ok)
+          code = result.exit ?? (result.cancelled ? 130 : 1);
+      }
+    } else {
+      for (;;) {
+        if (exiting) break;
+        const line = await nextLine();
+        if (line === null || exiting) break;
+        const text = line.trim();
+        if (!text) continue;
+        const result = await session.run(text);
+        if (!result.ok) code = result.exit ?? 1;
+      }
     }
   } finally {
     // A second Ctrl+C during cleanup must not kill the process before it.

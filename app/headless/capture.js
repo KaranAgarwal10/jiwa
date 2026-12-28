@@ -26,7 +26,9 @@ function run(file, args, signal) {
           Error(
             error.code === "ENOENT"
               ? "Install " + file + " to use screen capture."
-              : file + " failed. Check your desktop session and permissions.",
+              : error.killed
+                ? file + " timed out. Check your desktop session and permissions."
+                : file + " failed. Check your desktop session and permissions.",
           ),
         );
       },
@@ -211,7 +213,9 @@ function hyprland(exec, env) {
   };
 }
 
+let cachedQuartz;
 function quartz() {
+  if (cachedQuartz) return cachedQuartz;
   const ffi = require("koffi");
   const lib = ffi.load(
     "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
@@ -223,7 +227,7 @@ function quartz() {
   const create = lib.func("void *CGEventCreate(void *)");
   const location = lib.func("CGEventGetLocation", point, ["void *"]);
   const release = lib.func("void CFRelease(void *)");
-  return {
+  cachedQuartz = {
     bounds() {
       const { origin, size } = displayBounds(main());
       return { x: origin.x, y: origin.y, width: size.x, height: size.y };
@@ -238,13 +242,17 @@ function quartz() {
       }
     },
   };
+  return cachedQuartz;
 }
 
 // The PNG header stores the pixel size at a fixed offset.
-const pngSize = (b) => ({
-  width: b.readUInt32BE(16),
-  height: b.readUInt32BE(20),
-});
+const pngSize = (b) => {
+  if (!b || b.length < 24) throw Error("Invalid screen image.");
+  return {
+    width: b.readUInt32BE(16),
+    height: b.readUInt32BE(20),
+  };
+};
 
 async function scratch(work) {
   const dir = await fs.mkdtemp(path.join(tmpdir(), "opensky-capture-"));
@@ -269,6 +277,11 @@ function mac(exec, cg) {
   };
   return {
     bounds,
+    async focus() {
+      if (typeof cg.focus === "function") return (await cg.focus()) || null;
+      const out = String(await exec("/usr/bin/lsappinfo", ["front"])).trim();
+      return /^ASN:0x[0-9a-f]+-0x[0-9a-f]+:$/i.test(out) ? out : null;
+    },
     async cursor() {
       const { x, y } = cg.cursor();
       return { x: Math.round(x), y: Math.round(y) };
@@ -320,22 +333,30 @@ function mac(exec, cg) {
 // metrics all use physical pixels, the same space PowerShell captures in.
 // If awareness was already fixed by a manifest the call fails harmlessly and
 // the three calls still agree with each other.
+let cachedUser32;
 function user32() {
+  if (cachedUser32) return cachedUser32;
   const ffi = require("koffi");
   const lib = ffi.load("user32.dll");
   const aware = lib.func("int SetProcessDpiAwarenessContext(intptr_t)");
   const metric = lib.func("int GetSystemMetrics(int)");
   const point = ffi.struct("SkyCapturePOINT", { x: "int32_t", y: "int32_t" });
   const where = lib.func("int GetCursorPos(_Out_ SkyCapturePOINT *)");
+  const foreground = lib.func("uintptr_t GetForegroundWindow()");
   aware(-4);
-  return {
+  cachedUser32 = {
     bounds: () => ({ x: 0, y: 0, width: metric(0), height: metric(1) }),
+    focus: () => {
+      const hwnd = foreground();
+      return hwnd ? String(hwnd) : null;
+    },
     cursor() {
       const p = {};
       if (!where(p)) throw Error("Windows could not read the pointer.");
       return p;
     },
   };
+  return cachedUser32;
 }
 
 // Only finite numbers reach the script, never model text.
@@ -354,15 +375,24 @@ $o=New-Object System.IO.MemoryStream
 $y=[math]::Min($s.Height-1,[math]::Floor($s.Height*${r.y}/1000))
 $w=[math]::Max(1,[math]::Min($s.Width-$x,[math]::Floor($s.Width*${r.w}/1000)))
 $h=[math]::Max(1,[math]::Min($s.Height-$y,[math]::Floor($s.Height*${r.h}/1000)))
+$b=$g=$null
+try {
 $b=New-Object System.Drawing.Bitmap($w,$h)
 $g=[System.Drawing.Graphics]::FromImage($b)
 $g.CopyFromScreen($s.X+$x,$s.Y+$y,0,0,$b.Size)
 $b.Save($o,[System.Drawing.Imaging.ImageFormat]::Png)
-[Convert]::ToBase64String($o.ToArray())`
+[Convert]::ToBase64String($o.ToArray())
+} finally {
+if($g){$g.Dispose()}
+if($b){$b.Dispose()}
+$o.Dispose()
+}`
     );
   return (
     head +
-    `$b=New-Object System.Drawing.Bitmap($s.Width,$s.Height)
+    `$b=$g=$t=$q=$p=$null
+try {
+$b=New-Object System.Drawing.Bitmap($s.Width,$s.Height)
 $g=[System.Drawing.Graphics]::FromImage($b)
 $g.CopyFromScreen($s.X,$s.Y,0,0,$b.Size)
 $k=[math]::Min(1,1440/[math]::Max($s.Width,$s.Height))
@@ -376,7 +406,15 @@ $c=[System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|Where-Object{$_.M
 $p=New-Object System.Drawing.Imaging.EncoderParameters(1)
 $p.Param[0]=New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality,[long]78)
 $t.Save($o,$c,$p)
-[Convert]::ToBase64String($o.ToArray())`
+[Convert]::ToBase64String($o.ToArray())
+} finally {
+if($p){$p.Dispose()}
+if($q){$q.Dispose()}
+if($t){$t.Dispose()}
+if($g){$g.Dispose()}
+if($b){$b.Dispose()}
+$o.Dispose()
+}`
   );
 }
 
@@ -396,6 +434,7 @@ function windows(exec, win) {
   };
   return {
     bounds: async () => win.bounds(),
+    focus: typeof win.focus === "function" ? async () => win.focus() : undefined,
     cursor: async () => {
       const { x, y } = win.cursor();
       return { x, y };

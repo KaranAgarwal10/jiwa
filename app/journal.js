@@ -32,7 +32,7 @@ class Journal {
   describe() {
     const now = this.now();
     const lines = this.recent().map((e) => {
-      const s = Math.round((now - e.at) / 1000);
+      const s = Math.max(0, Math.round((now - e.at) / 1000));
       const ago = s < 60 ? s + " s ago" : Math.round(s / 60) + " min ago";
       return `- ${e.what} (${ago})`;
     });

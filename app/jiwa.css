@@ -294,6 +294,10 @@ section {
   #planBar::-webkit-progress-value {
     transition: none;
   }
+  #barToggle span,
+  #barToggle span::after {
+    transition: none;
+  }
 }
 #home {
   display: flex;
@@ -467,6 +471,9 @@ dialog::backdrop {
 }
 h2 {
   margin: 0;
+}
+#feed {
+  user-select: text;
 }
 #feed div {
   padding: 16px 0;

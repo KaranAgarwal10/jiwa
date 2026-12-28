@@ -15,7 +15,7 @@ const action =
   /\b(?:click|press|select|open|close|launch|switch|scroll|type|copy|paste|move|drag|search|show|point|read|send|save|delete|run|play|do it|do that|try again|go to|bring up|navigate|take me|fill in)\b/;
 
 function conversation(text, history, preferences) {
-  if (typeof text !== "string" || !history.length) return;
+  if (typeof text !== "string" || !history?.length) return;
   const question = text
     .trim()
     .toLowerCase()

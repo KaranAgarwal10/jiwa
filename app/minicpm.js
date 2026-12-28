@@ -10,7 +10,7 @@ class MiniCPM {
     this.Socket = Socket;
     this.request = request;
     this.controller = new AbortController();
-    this.parts = [];
+    this.pcm = Buffer.alloc(0);
   }
   async voiceReady() {
     const { signal } = this.controller;
@@ -38,7 +38,9 @@ class MiniCPM {
         () => end("MiniCPM took too long to load."),
         90000,
       );
-      signal.addEventListener("abort", () => resolve(), { once: true });
+      signal.addEventListener("abort", () => reject(Error("Cancelled")), {
+        once: true,
+      });
       ws.on("error", () =>
         end("MiniCPM connection failed. Check the local server."),
       );
@@ -89,9 +91,16 @@ class MiniCPM {
         if (typeof event.text !== "string" || !event.text) return;
         // A separator can arrive in its own delta. Keep it for the next
         // word without emitting the same trimmed caption twice.
+        const trimCaption = (value) => {
+          if (value.length <= 3000) return value;
+          let start = value.length - 3000;
+          const code = value.charCodeAt(start);
+          if (code >= 0xdc00 && code <= 0xdfff) start++;
+          return value.slice(start);
+        };
         if (!event.text.trim()) {
           if (event.type === "response.output.delta" && this.caption)
-            this.caption = (this.caption + event.text).slice(-3000);
+            this.caption = trimCaption(this.caption + event.text);
           return;
         }
         // Some builds send only a final answer. Others split speech across chunks.
@@ -105,22 +114,19 @@ class MiniCPM {
         }
         this.emitted = event.type === "response.output.delta";
         this.response = event.response_id;
-        this.caption = ((this.caption || "") + event.text).slice(-3000);
+        this.caption = trimCaption((this.caption || "") + event.text);
         this.done(this.caption.trim());
       });
     });
   }
   audio(bytes) {
-    if (!this.connected || bytes.byteLength !== 640) return;
-    this.parts.push(Buffer.from(bytes));
-    if (this.parts.length !== 50) return;
-    const samples = Buffer.concat(this.parts);
-    this.parts = [];
-    if (
-      this.capturing ||
-      this.ws.bufferedAmount > 512 * 1024 ||
-      (this.missed || 0) >= 10
-    ) {
+    if (!this.connected || !bytes?.byteLength) return;
+    const chunkBytes = this.rate * 2;
+    this.pcm = Buffer.concat([this.pcm, Buffer.from(bytes)]);
+    if (this.pcm.byteLength < chunkBytes) return;
+    const samples = this.pcm.subarray(0, chunkBytes);
+    this.pcm = Buffer.from(this.pcm.subarray(chunkBytes));
+    if (this.capturing || this.ws.bufferedAmount > 512 * 1024) {
       this.fail("MiniCPM is falling behind. Close other models and try again.");
       return;
     }
@@ -167,7 +173,7 @@ class MiniCPM {
     this.controller.abort();
     clearTimeout(this.timer);
     this.connected = false;
-    this.parts = [];
+    this.pcm = Buffer.alloc(0);
     this.ws?.close();
   }
   fail(message) {

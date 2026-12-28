@@ -30,7 +30,8 @@ function withFakeCodex(t) {
   delete require.cache[modPath];
   t.after(() => {
     childProcess.spawn = origSpawn;
-    process.env.PATH = savedPath;
+    if (savedPath === undefined) delete process.env.PATH;
+    else process.env.PATH = savedPath;
     delete require.cache[modPath];
     fs.rmSync(dir, { recursive: true, force: true });
   });

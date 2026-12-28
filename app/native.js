@@ -85,6 +85,7 @@ function quartz() {
   // ⇧ ⌃ ⌥ ⌘ and fn. Caps Lock doesn't stop a tap.
   const modifierMask = 0x9e0000;
   const emit = (e) => {
+    if (!e) return;
     post(0, e);
     release(e);
   };
@@ -106,7 +107,7 @@ function quartz() {
           emit(e);
         }
     },
-    scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
+    scroll: (dy) => emit(wheel(null, 0, 1, "int", Math.round(-dy))),
     key(code, down, mask) {
       const e = keyboard(null, code, down);
       flags(e, mask);
@@ -261,8 +262,17 @@ function windows() {
     scroll: (dy) => held.pointerInput(() => mouse(2048, 0, 0, -dy >>> 0, 0)),
     key: (code, down) => key(code, down),
     type(value) {
-      for (let i = 0; i < value.length; i++)
-        for (const down of [true, false]) key(value.charCodeAt(i), down, true);
+      for (const ch of value) {
+        if (ch.length === 2) {
+          key(ch.charCodeAt(0), true, true);
+          key(ch.charCodeAt(1), true, true);
+          key(ch.charCodeAt(0), false, true);
+          key(ch.charCodeAt(1), false, true);
+        } else {
+          key(ch.charCodeAt(0), true, true);
+          key(ch.charCodeAt(0), false, true);
+        }
+      }
     },
   };
 }
@@ -303,17 +313,27 @@ driver.press = (value) => {
     throw Error("Unsupported shortcut");
   let mask = 0;
   const held = [];
+  let failed = false;
   try {
     for (const k of chord) {
       mask |= modifiers[k] || 0;
       driver.key(keys[k][mac ? 0 : 1], true, mask);
       held.unshift(k);
     }
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
+    let releaseError;
     for (const k of held) {
       mask &= ~(modifiers[k] || 0);
-      driver.key(keys[k][mac ? 0 : 1], false, mask);
+      try {
+        driver.key(keys[k][mac ? 0 : 1], false, mask);
+      } catch (error) {
+        releaseError ??= error;
+      }
     }
+    if (!failed && releaseError) throw releaseError;
   }
 };
 module.exports = driver;

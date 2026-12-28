@@ -13,7 +13,7 @@
   <body>
     <aside>
       <strong
-        ><svg viewBox="0 0 32 32">
+        ><svg viewBox="0 0 32 32" aria-hidden="true">
           <path
             fill="currentColor"
             stroke="none"
@@ -23,7 +23,7 @@
         >Jiwa</strong
       >
       <nav>
-        <button data-tab="home" class="selected">
+        <button data-tab="home" class="selected" aria-current="page">
           <i data-icon="home"></i>Home</button
         ><button data-tab="voice"><i data-icon="mic"></i>Voice</button
         ><button data-tab="models"><i data-icon="link"></i>Connections</button
@@ -101,6 +101,7 @@
           <form>
             <input
               id="prompt"
+              dir="auto"
               placeholder="Tell Jiwa what to do…"
               aria-label="Command"
               maxlength="5000"
@@ -346,6 +347,7 @@
             </select>
             <input
               id="jobTopic"
+              dir="auto"
               maxlength="160"
               placeholder="What should I look up?"
               aria-label="Topic or reminder"
@@ -373,12 +375,14 @@
           <div class="workRow">
             <input
               id="phrase"
+              dir="auto"
               placeholder="Work mode"
               aria-label="Routine name"
               maxlength="42"
             />
             <input
               id="steps"
+              dir="auto"
               placeholder="Open Gmail and Maps side by side"
               aria-label="Window commands"
               maxlength="240"
@@ -396,12 +400,14 @@
           <div class="workRow">
             <input
               id="factKey"
+              dir="auto"
               placeholder="Preferred browser"
               aria-label="Preference name"
               maxlength="42"
             />
             <input
               id="factText"
+              dir="auto"
               placeholder="Edge"
               aria-label="Preference value"
               maxlength="160"

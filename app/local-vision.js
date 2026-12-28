@@ -89,17 +89,21 @@ const answerRules =
 const taskRules =
   ' Reply with JSON only. Give the next step as {"steps":[...]}. Actions: click, double_click and right_click take x and y, the middle of the thing to click. scroll takes dy, positive for down. type and press take text. open takes the name of an app in text. Every step takes effect, usually "none". When the screen shows that the request is finished, reply {"answer":"Done"}.';
 
-// The same actions in nearly the same places.
+// The same click or open in nearly the same place. Navigation repeats such as
+// pressing Tab/Down or scrolling multiple pages are allowed.
+const sameCoord = (a, b) =>
+  a == null || b == null ? a == null && b == null : Math.abs(a - b) <= 25;
 const repeats = (before, now) =>
   before.length === now.length &&
+  now.some((step) => step.action.includes("click") || step.action === "open") &&
   now.every((step, i) => {
     const old = before[i];
     return (
       step.action === old.action &&
       step.text === old.text &&
       step.dy === old.dy &&
-      Math.abs((step.x ?? 0) - (old.x ?? 0)) <= 25 &&
-      Math.abs((step.y ?? 0) - (old.y ?? 0)) <= 25
+      sameCoord(step.x, old.x) &&
+      sameCoord(step.y, old.y)
     );
   });
 
@@ -336,7 +340,8 @@ class LocalVision {
         acted = false,
         verified = false,
         last,
-        retry;
+        retry,
+        feedback;
       for (let i = 0; i < 20; i++) {
         this.arm();
         this.status(dialogue ? "Thinking locally…" : "Looking…");
@@ -369,13 +374,18 @@ class LocalVision {
           throw Error("Missing screen image.");
         const hint = this.observe && (await this.observe(frame));
         if (signal.aborted) return;
+        const basePrompt =
+          retry ||
+          (i ? "Here is the updated screen. Continue only if needed." : text);
         const prompt = target
           ? "Point to the center of the " +
             target +
             " in this screenshot. Return only one [x,y] pair, normalized from 0 to 1000 with origin at the top left. No explanation or markdown."
-          : retry ||
-            (i ? "Here is the updated screen. Continue only if needed." : text);
+          : feedback
+            ? feedback + "\n" + basePrompt
+            : basePrompt;
         retry = undefined;
+        feedback = undefined;
         const annotated = hint ? hint + "\n" + prompt : prompt;
         messages.push(
           studio
@@ -420,14 +430,6 @@ class LocalVision {
         }
         messages[messages.length - 1] = { role: "user", content: prompt };
         messages.push({ role: "assistant", content });
-        // Small models can ask for the same step again and again. Opensky
-        // never repeats a click, so this is where the request ends. Nobody
-        // knows whether it worked, so don't say that it did.
-        if (last && repeats(last, steps))
-          return this.answer(
-            text,
-            "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.",
-          );
         let checked;
         try {
           checked = validate(steps);
@@ -442,11 +444,19 @@ class LocalVision {
             ". Nothing changed on screen. Reply again for the same request and follow the schema exactly.";
           continue;
         }
-        last = steps;
+        // Small models can ask for the same step again and again. Opensky
+        // never repeats a click, so this is where the request ends. Nobody
+        // knows whether it worked, so don't say that it did.
+        if (last && repeats(last, checked))
+          return this.answer(
+            text,
+            "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.",
+          );
+        last = checked;
         const result = await this.act(checked);
         if (signal.aborted) return;
         acted = true;
-        if (result) messages.push({ role: "user", content: result });
+        if (result) feedback = result;
       }
       throw Error("Paused after 20 steps. Ask to continue.");
     } catch (e) {

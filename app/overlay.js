@@ -31,10 +31,28 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
-sky.on("clear", () => document.body.replaceChildren());
+const clearTimers = new Set();
+function scheduleRemove(el, ms) {
+  const timer = setTimeout(() => {
+    clearTimers.delete(timer);
+    el.remove();
+  }, ms);
+  clearTimers.add(timer);
+  return () => {
+    clearTimeout(timer);
+    clearTimers.delete(timer);
+    el.remove();
+  };
+}
+sky.on("clear", () => {
+  for (const timer of clearTimers) clearTimeout(timer);
+  clearTimers.clear();
+  document.body.replaceChildren();
+});
 sky.on("mark", (s) => {
   if (s.action === "pointer") {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (!Array.isArray(s.path) || !s.path.length) return;
     const tip = add("pointer");
     tip.innerHTML =
       '<svg viewBox="0 0 26 30" width="26" height="30"><path d="M3 2L23 16 14 17 10 27Z" fill="#1364da" stroke="white" stroke-linejoin="round" stroke-width="2"/></svg>';
@@ -45,11 +63,7 @@ sky.on("mark", (s) => {
       })),
       { duration: s.duration, fill: "forwards" },
     );
-    const timer = setTimeout(() => tip.remove(), (s.duration || 0) + 100);
-    const cleanup = () => {
-      clearTimeout(timer);
-      tip.remove();
-    };
+    const cleanup = scheduleRemove(tip, (Number(s.duration) || 0) + 100);
     anim.onfinish = cleanup;
     anim.oncancel = cleanup;
     return;
@@ -58,13 +72,16 @@ sky.on("mark", (s) => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const ring = add("pulse");
     place(ring, s.x - 22, s.y - 22, 44, 44);
-    ring.animate(
+    const anim = ring.animate(
       [
         { transform: "scale(.4)", opacity: 1 },
         { transform: "scale(1.2)", opacity: 0 },
       ],
       { duration: 230, easing: "ease-out", fill: "forwards" },
-    ).onfinish = () => ring.remove();
+    );
+    const cleanup = scheduleRemove(ring, 330);
+    anim.onfinish = cleanup;
+    anim.oncancel = cleanup;
     return;
   }
   if (s.action === "numbers") {

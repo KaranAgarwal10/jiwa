@@ -106,6 +106,11 @@ class Extract extends Writable {
         }
         this.name = name;
         this.file = fs.openSync(this.wanted.get(name), "w", 0o755);
+        if (!size) {
+          fs.closeSync(this.file);
+          this.file = null;
+          this.found.add(name);
+        }
       }
     }
     this.rest = data.length ? Buffer.from(data) : Buffer.alloc(0);
@@ -133,7 +138,12 @@ async function extractAll(archive, files) {
     for (const [, output] of files) fs.rmSync(output + ".new", { force: true });
     throw new DownloadError("changed");
   }
-  for (const [, output] of files) fs.renameSync(output + ".new", output);
+  try {
+    for (const [, output] of files) fs.renameSync(output + ".new", output);
+  } catch (error) {
+    for (const [, output] of files) fs.rmSync(output + ".new", { force: true });
+    throw error;
+  }
 }
 const extract = (archive, name, output) =>
   extractAll(archive, [[name, output]]);
@@ -155,10 +165,15 @@ async function installConnector({ signal, progress, request } = {}) {
     archive,
     { signal, progress, request },
   );
-  await extractAll(archive, [
-    [`package/vendor/${target}/bin/${program}`, output],
-    [`package/vendor/${target}/bin/${host}`, hostPath()],
-  ]);
+  try {
+    await extractAll(archive, [
+      [`package/vendor/${target}/bin/${program}`, output],
+      [`package/vendor/${target}/bin/${host}`, hostPath()],
+    ]);
+  } catch (error) {
+    fs.rmSync(archive, { force: true });
+    throw error;
+  }
   fs.rmSync(archive, { force: true });
   // Earlier versions are no longer used.
   for (const name of fs.readdirSync(folder))

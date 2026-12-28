@@ -13,6 +13,11 @@ const dir = fs.mkdtempSync(
   path.join(require("node:os").tmpdir(), "jiwa-gemini-mic-"),
 );
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 app.commandLine.appendSwitch("use-fake-device-for-media-stream");
 app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");

@@ -23,11 +23,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          WIKI_URL="https://github.com/${GITHUB_REPOSITORY}.wiki.git"
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           WIKI_DIR="$(mktemp -d)"
           trap 'rm -rf "$WIKI_DIR"' EXIT
 
-          if ! git clone --depth 1 "$WIKI_URL" "$WIKI_DIR"; then
+          if ! git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" clone --depth 1 "$WIKI_URL" "$WIKI_DIR"; then
             echo "::error::Could not clone ${GITHUB_REPOSITORY}.wiki.git. Open the Wiki tab on GitHub and click 'Create the first page' once to initialize it, then re-run this workflow."
             exit 1
           fi
@@ -45,5 +46,5 @@ jobs:
             echo "Wiki is already up to date."
           else
             git commit -m "Sync wiki from ${GITHUB_SHA::7}"
-            git push origin HEAD
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" push origin HEAD
           fi

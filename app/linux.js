@@ -20,8 +20,11 @@ function run(file, args, stdin, signal) {
       (error, out) => {
         // execFile reports an abort before the helper exits. Its key events
         // must finish before the caller can safely release a partial chord.
-        if (signal?.aborted && error?.code === "ABORT_ERR")
+        if (signal?.aborted && error?.code === "ABORT_ERR") {
+          if (child.exitCode !== null || child.signalCode !== null)
+            return reject(signal.reason);
           return child.once("close", () => reject(signal.reason));
+        }
         if (signal?.aborted) return reject(signal.reason);
         if (error)
           return reject(
@@ -176,6 +179,8 @@ function linux(env = process.env, exec = run) {
           "Hyprland control currently requires a single active output.",
         );
       const { x, y, width, height, scale, transform, name } = monitors[0];
+      if (!Number.isFinite(scale) || scale <= 0)
+        throw Error("Cannot read the Hyprland display scale.");
       const rotated = transform % 2 === 1;
       return {
         name,
@@ -230,12 +235,14 @@ function linux(env = process.env, exec = run) {
       const { mods, key } = chord(value);
       if (hypr) {
         const wtypeMods = mods.map((m) => (m === "super" ? "logo" : m));
-        await exec("wtype", [
+        const args = [
           ...wtypeMods.flatMap((m) => ["-M", m]),
           "-k",
           key,
           ...wtypeMods.reverse().flatMap((m) => ["-m", m]),
-        ]);
+        ];
+        if (signal) await exec("wtype", args, undefined, signal);
+        else await exec("wtype", args);
         return;
       }
       try {
@@ -249,7 +256,9 @@ function linux(env = process.env, exec = run) {
         // Stop can land between key down and key up. Only release keys in
         // this shortcut, in reverse order, without the cancelled signal.
         if (signal?.aborted)
-          await exec("xdotool", ["keyup", key, ...mods.reverse()]);
+          await exec("xdotool", ["keyup", key, ...mods.reverse()]).catch(
+            () => {},
+          );
         throw error;
       }
     },

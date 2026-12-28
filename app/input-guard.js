@@ -48,11 +48,12 @@ function watchSettling(mode, settleUntil, now = () => performance.now()) {
   let moved = watchMovement(mode);
   let origin;
   return (point) => {
+    const t = now();
     origin ??= point;
-    if (!moved(point, now())) return false;
-    if (now() >= settleUntil || distance(origin, point) > 24) return true;
+    if (!moved(point, t)) return false;
+    if (t >= settleUntil || distance(origin, point) > 24) return true;
     moved = watchMovement(mode);
-    moved(point, now());
+    moved(point, t);
     return false;
   };
 }
@@ -114,7 +115,7 @@ function filterIdleKeyState(read, idleMs, lastEvent) {
   return held;
 }
 function* windowsKeys(held) {
-  for (let vk = 8; vk < 223; vk++) {
+  for (let vk = 8; vk <= 0xdf; vk++) {
     // Some media devices leave VK_MEDIA_PLAY_PAUSE latched even at rest.
     // It cannot type into the target. Still check every other keyboard key.
     if (vk === 0xb3) continue;
@@ -123,6 +124,8 @@ function* windowsKeys(held) {
     if (vk >= 0xc3 && vk <= 0xda) continue;
     if (held(vk) < 0) yield vk;
   }
+  // ISO OEM_102 (<>|) key.
+  if (held(0xe2) < 0) yield 0xe2;
 }
 function windowsTyping(held) {
   return !windowsKeys(held).next().done;

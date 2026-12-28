@@ -1,6 +1,6 @@
 // Exercise the real Win32 placement and undo code against this process only.
 const { app, BrowserWindow, screen } = require("electron");
-const { mkdtempSync } = require("node:fs");
+const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const assert = require("node:assert/strict");
@@ -9,7 +9,13 @@ const { Layouts, layoutArea } = require("../app/layout");
 const { layoutWindow } = require("../app/window-control");
 const { desktopRequest } = require("../app/desktop-voice");
 const own = new Map();
-app.setPath("userData", mkdtempSync(join(tmpdir(), "jiwa-layout-")));
+const profile = mkdtempSync(join(tmpdir(), "jiwa-layout-"));
+app.setPath("userData", profile);
+process.on("exit", () => {
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 require("../app/controls/front").windows = () => (handle) =>
   own.get(handle)?.identity || null;
 app
@@ -40,7 +46,6 @@ app
       w.showInactive();
     }
     await wait(250);
-    const before = wins.map((w) => w.getBounds());
     const layouts = new Layouts();
     async function run(text) {
       const request = desktopRequest(text);
@@ -74,7 +79,7 @@ app
     assert.ok(wins[0].getBounds().y < wins[2].getBounds().y);
     await run("pichla layout wapas lao");
     for (const [i, w] of wins.entries()) {
-      for (const k of Object.keys(before[i]))
+      for (const k of Object.keys(baseline[i]))
         assert.ok(
           Math.abs(w.getBounds()[k] - baseline[i][k]) <= 2,
           k + " did not restore",
@@ -109,6 +114,7 @@ app
         ...[...own.keys()].map(String),
       ],
       {
+        cwd: join(__dirname, ".."),
         env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
         windowsHide: true,
         timeout: 6500,
@@ -127,4 +133,7 @@ app
     console.error(error);
     app.exit(1);
   });
-setTimeout(() => app.exit(2), 20000).unref();
+setTimeout(() => {
+  console.error("Layout check timed out");
+  app.exit(2);
+}, 20000).unref();

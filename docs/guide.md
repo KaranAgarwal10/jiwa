@@ -14,7 +14,7 @@ On Windows, open **Voice**, choose **Start AI voice after wake** and click **Ena
 
 ## Updating Jiwa
 
-The update icon at the top turns yellow when a new version is available. Click it to download the update and follow the progress bar. Finish any active task before restarting. If automatic installation is unavailable, use the download links above. For the portable edition, extract the new ZIP into a fresh folder.
+The update icon at the top turns yellow when a new version is available. Click it to download the update and follow the progress bar. Finish any active task before restarting. If automatic installation is unavailable, use the [download links](../README.md#download). For the portable edition, extract the new ZIP into a fresh folder.
 
 Gemini Live can now play spoken replies. Open **Voice → Play Gemini Live voice replies** to turn them on or off. On Windows, say *“Hey Jiwa, open Chrome”* for a shortcut, or say *“Hey Jiwa”* and wait for **Listening** before giving a longer request.
 
@@ -67,7 +67,7 @@ Read [Analytics](../ANALYTICS.md) for the list of events and [Security](../SECUR
 You need [Node.js 22.13+](https://nodejs.org) and Git.
 
 ```bash
-git clone https://github.com/AryaBandhu/jiwa.git
+git clone https://github.com/KaranAgarwal10/jiwa.git
 cd jiwa
 npm ci
 npm start            # run Jiwa in development
@@ -75,8 +75,8 @@ npm test             # run the tests
 npx electron-builder --win   # build the Windows installer into dist/
 ```
 
-See [Testing Jiwa](../TESTING.md) for the test data and desktop checks. Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.2` starts the [Windows and Mac release workflow](../.github/workflows/release.yml).
+See [Testing Jiwa](../TESTING.md) for the test data and desktop checks. Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.5` starts the [Windows and Mac release workflow](../.github/workflows/release.yml).
 
 ## Release guides
 
-[v0.9.2](../releases/v0.9.2.md) · [v0.9.0](../releases/v0.9.0.md) · [v0.8.0](../releases/v0.8.0.md) · [v0.7.0](../releases/v0.7.0.md) · [v0.6.3](../releases/v0.6.3.md) · [v0.6.2](../releases/v0.6.2.md) · [v0.6.0](../releases/v0.6.0.md)
+[v0.9.5](../releases/v0.9.5.md) · [v0.9.4](../releases/v0.9.4.md) · [v0.9.3](../releases/v0.9.3.md) · [v0.9.2](../releases/v0.9.2.md) · [v0.9.0](../releases/v0.9.0.md) · [v0.8.0](../releases/v0.8.0.md) · [v0.7.0](../releases/v0.7.0.md) · [v0.6.3](../releases/v0.6.3.md) · [v0.6.2](../releases/v0.6.2.md) · [v0.6.0](../releases/v0.6.0.md)

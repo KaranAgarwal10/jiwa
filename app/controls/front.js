@@ -1,6 +1,6 @@
 // Names the app that will receive a key or click. Opensky uses this to tell a
 // search field from a terminal or a chat. It stays on this computer.
-let read;
+const readers = new Map();
 function mac() {
   const ffi = require("koffi");
   ffi.load("/System/Library/Frameworks/AppKit.framework/AppKit");
@@ -40,7 +40,11 @@ function windows() {
   const image = kernel.func(
     "int QueryFullProcessImageNameW(void *, uint32_t, void *, _Inout_ uint32_t *)",
   );
-  return function identify(window = active(), identifyPackage = false) {
+  return function identify(
+    window = active(),
+    identifyPackage = false,
+    depth = 0,
+  ) {
     const pid = [0];
     if (!window || !owner(window, pid) || !pid[0]) return null;
     const process = open(0x1000, 0, pid[0]);
@@ -58,14 +62,14 @@ function windows() {
       if (identifyPackage) {
         // UWP windows can have a shared frame owned by Windows. Only
         // the inner application window identifies the actual package.
-        if (id.toLowerCase() === "applicationframehost.exe") {
+        if (depth === 0 && id.toLowerCase() === "applicationframehost.exe") {
           const child = childWindow(
             window,
             null,
             "Windows.UI.Core.CoreWindow",
             null,
           );
-          if (child) return identify(child, true);
+          if (child) return identify(child, true, depth + 1);
         }
         const key = Buffer.alloc(1024),
           length = [512];
@@ -88,13 +92,17 @@ function windows() {
 // Null means unknown. The caller asks first in that case.
 function frontApp(platform = process.platform, identifyPackage = false) {
   try {
-    read ??=
-      platform === "darwin"
-        ? mac()
-        : platform === "win32"
-          ? windows()
-          : () => null;
-    return read(undefined, identifyPackage);
+    let reader = readers.get(platform);
+    if (!reader) {
+      reader =
+        platform === "darwin"
+          ? mac()
+          : platform === "win32"
+            ? windows()
+            : () => null;
+      readers.set(platform, reader);
+    }
+    return reader(undefined, identifyPackage);
   } catch {
     return null;
   }

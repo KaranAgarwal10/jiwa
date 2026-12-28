@@ -373,7 +373,7 @@ async function macSite(url, browser) {
         "-l",
         "JavaScript",
         "-e",
-        script.replace(
+        script.replaceAll(
           'Application("Google Chrome")',
           "Application(" + JSON.stringify(appName) + ")",
         ),

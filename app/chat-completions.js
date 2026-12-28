@@ -135,10 +135,16 @@ class ChatCompletions {
         { role: "system", content: instructions + "\n" + this.preferences },
         ...this.history,
       ];
+      const audioData = audio
+        ? typeof audio === "string" && audio.includes(",")
+          ? audio.split(",")[1]
+          : ""
+        : "";
+      if (audio && !audioData) throw Error("Invalid audio input.");
       const prompt = audio
         ? {
             type: "input_audio",
-            input_audio: { format: "wav", data: audio.split(",")[1] },
+            input_audio: { format: "wav", data: audioData },
           }
         : { type: "text", text };
       const seen = new Set();
@@ -183,9 +189,18 @@ class ChatCompletions {
             {
               401: "Check your " + label + " API key.",
               402: label + " needs more credits.",
+              403: "Check your " + label + " API key and model access.",
               429: label + " rate limit reached. Try again shortly.",
             }[res.status] ||
-              label + " returned " + res.status + ". Check model availability.",
+              (res.status >= 500
+                ? label +
+                  " returned " +
+                  res.status +
+                  " and is temporarily unavailable. Try again shortly."
+                : label +
+                  " returned " +
+                  res.status +
+                  ". Check model availability."),
           );
         }
         const message = await this.read(

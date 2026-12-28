@@ -34,10 +34,18 @@ By default, Jiwa runs hands-free (`reviewMode: "never"`). Under **Connections â†
   - Only when **both** saved memory and desktop context sharing are on can supported requests include the last 3 saved exchanges.
   - Click **Clear memory** to remove local conversation history, saved routines, and preferences. (This does not delete data already sent to an AI provider.)
 
+## Security Hardening in v0.9.5
+
+- **Safe downloads (`app/download.js`):** Enforces HTTPS before issuing requests, sets `redirect: "error"`, and verifies checksums on cached downloads.
+- **Main-process & subprocess hardening (`app/main.js`):** Added `setPermissionRequestHandler`/`setPermissionCheckHandler`, `openLink` host allowlist, explicit `nodeIntegration: false`, full `SystemRoot\System32` paths with `shell: false`, and `wx`/`0o600` + UUID + size-cap safeguards for `record`.
+- **Overlay CSP & packaging isolation:** Added `base-uri 'none'; form-action 'none'` CSP directives to `bar.html`, `overlay.html`, and `setup.html`; gated `lab.py` behind `!app.isPackaged` in `app/jiwa.js` and excluded `!app/lab.py` from packaged builds.
+- **Provider & CLI hardening:** Hardened `app/codex.js` against `PATH` hijacking and made provider environment variable stripping case-insensitive in `app/providers.js`; added `app/controls/cost.js` rules for anchored `harmless`, mail `delete`, and `ctrl/primary+[wq]` / terminal `ctrl+[cdz]`.
+- **Release gate verification:** `.github/workflows/release.yml` now runs `node scripts/check-dependencies.js` and `npm test` on both Windows and macOS before packaging, and `check-dependencies.js` runs without Node `DEP0190` warnings.
+
 ## Security Hardening in v0.9.4
 
 - **IPC hardening:** Strict `mainFrame` validation across `resize`, `quit`, `audio`, `voice`, `waylandCommand`, `command`, and `next`; restricted `result` screen-capture replies to the floating bar main frame; removed unauthenticated `stop` fallback; capped typed `command` length at 5,000 chars; validated `ArrayBuffer.isView` on `audio`.
-- **Atomic file writes:** Switched `preferences.json`, `jiwa-history.enc`, `studio` tasks, GNOME session tokens, and theme/sound prefs to atomic temp-file (`wx`, `0o600`) + `renameSync`.
+- **Atomic file writes:** Switched `preferences.json`, `jiwa-history.enc`, `studio` tasks, GNOME session tokens, and saved workflows to atomic temp-file (`wx`, `0o600`) + `renameSync`; theme/sound preferences in `app/jiwa.js` use `.tmp` + `renameSync`.
 - **Provider hardening:** Rejected unknown providers in `checkKey()`, rejected HTTP `403` for all providers, blocked OpenAI `sk-svcacct-`/`sk-admin-` keys on DeepSeek and TrustedRouter, and hardened the `pulse` window with navigation/popup guards.
 - **Approval & subprocess safety:** Enforced the `400 ms` settle window on global shortcut approvals, added timeouts to `paste.js:owns()` and `Portal.send()`, and hardened `research.js` with `O_NOFOLLOW` and `bytesRead` verification.
 - **Packaging verification:** `scripts/verify-sources.js` scans `app.asar` and `extraResources` to prevent private files (`.env`, `.npmrc`, keys, certs, `preferences.json`) from entering release builds.

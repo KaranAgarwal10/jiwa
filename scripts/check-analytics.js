@@ -3,10 +3,13 @@ const { createTransport } = require("../app/analytics");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
-app.setPath(
-  "userData",
-  fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-ga-test-")),
-);
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-ga-test-"));
+app.setPath("userData", profile);
+process.on("exit", () => {
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 setTimeout(() => {
   console.error("No event captured");
   app.exit(1);

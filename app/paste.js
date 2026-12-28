@@ -65,8 +65,9 @@ async function owns(place, token, limit = LIMIT) {
 
 async function paste(
   text,
-  { places, ClipboardItem, beforeSend, send, signal, limit },
+  { places, ClipboardItem, beforeSend, send, signal, limit = LIMIT },
 ) {
+  if (!places?.length) throw Error("Clipboard is unavailable.");
   let saved;
   signal?.throwIfAborted();
   try {
@@ -86,12 +87,16 @@ async function paste(
   try {
     for (const place of places) {
       signal?.throwIfAborted();
-      await place.write([
-        new ClipboardItem({
-          "text/plain": text,
-          [MARK]: new Blob([token]),
-        }),
-      ]);
+      await prompt(
+        () =>
+          place.write([
+            new ClipboardItem({
+              "text/plain": text,
+              [MARK]: new Blob([token]),
+            }),
+          ]),
+        limit,
+      );
     }
     signal?.throwIfAborted();
     await beforeSend?.();
@@ -111,10 +116,12 @@ async function paste(
       try {
         if (!(await owns(place, token, limit))) continue;
         if (saved[i].length)
-          await place.write(
-            saved[i].map((record) => new ClipboardItem(record)),
+          await prompt(
+            () =>
+              place.write(saved[i].map((record) => new ClipboardItem(record))),
+            limit,
           );
-        else await place.clear();
+        else await prompt(() => place.clear(), limit);
       } catch {
         restored = false;
       }

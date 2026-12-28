@@ -13,6 +13,7 @@ const cancelled = (signal) => {
 
 // About the patch main.js compares around a click, in the 0–1000 grid.
 function patch({ x, y }, bounds) {
+  if (!(bounds.width > 0 && bounds.height > 0)) throw changed();
   const w = Math.min(1000, 240000 / bounds.width),
     h = Math.min(1000, 108000 / bounds.height);
   const start = (v, size) => Math.min(1000 - size, Math.max(0, v - size / 2));
@@ -81,7 +82,7 @@ async function bindTarget(steps, screen, { signal, review = true } = {}) {
   const look = (s) => read(screen.crop(patches.get(s), signal));
   const expected = new Map();
   for (const s of patches.keys()) expected.set(s, await look(s));
-  const shown = async (s) => same(await look(s), expected.get(s));
+  const shown = async (s) => (await look(s)) === expected.get(s);
 
   const display = async () => {
     if (!same(await read(screen.bounds()), bounds)) throw changed();
@@ -137,7 +138,10 @@ async function bindTarget(steps, screen, { signal, review = true } = {}) {
         if (await restored()) return cancelled(signal);
         if (performance.now() >= deadline) throw changed();
         if (!waited) onWait?.();
-        await sleep(interval);
+        await sleep(interval, undefined, { signal }).catch((e) => {
+          cancelled(signal);
+          throw e;
+        });
       }
     },
   };

@@ -29,7 +29,7 @@ for (const [i, names] of [
   "thirty tees तीस",
   "forty chalis चालीस",
   "fifty pachaas pachas पचास",
-  "sixty साठ",
+  "sixty sath saath साठ",
   "seventy sattar सत्तर",
   "eighty assi अस्सी",
   "ninety nabbe नब्बे",
@@ -120,10 +120,19 @@ function calculation(text) {
         show,
       );
   }
-  // “23 ko 7 se divide karo” means 23 / 7.
+  // “23 ko 7 se divide karo” means 23 / 7; “23 ko 7 se ghatao” means 7 - 23.
+  let swap = false;
   const natural = expression.replace(
-    / (?:ko|को) (.{1,40}?) (?:se|से) (?=multiply|guna|गुणा|divide|bhaag|भाग|ghatao|घटाओ)/u,
-    " se $1 ",
+    / (?:ko|को) (.{1,40}?) (?:se|से) (?=multiply|guna|गुणा|divide|bhaag|भाग|ghata ?do|ghatao|घटा ?दो|घटाओ)/u,
+    (match, target, offset, str) => {
+      if (
+        /^(?:ghata ?do|ghatao|घटा ?दो|घटाओ)/u.test(
+          str.slice(offset + match.length),
+        )
+      )
+        swap = true;
+      return " se " + target + " ";
+    },
   );
   const rule = operations.find(([verb]) => verb.test(natural));
   const terms = (
@@ -154,7 +163,7 @@ function calculation(text) {
     if (!op) continue;
     let a = terms.slice(0, i).join(" "),
       b = terms.slice(i + 1).join(" ");
-    if (rule?.[3]) [a, b] = [b, a];
+    if (rule?.[3] || swap) [a, b] = [b, a];
     const value = answer(a, op, b, show);
     if (value) return value;
   }

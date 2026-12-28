@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const { screen } = require("electron");
 const { Desktop } = require("../app/desktop-state");
 const { openWindowsApp } = require("../app/windows-apps");
+if (process.platform !== "win32")
+  throw Error("check-paint-snap.js runs on Windows only.");
 const driver = require("../app/native");
 const user = require("koffi").load("user32.dll");
 const close = user.func(

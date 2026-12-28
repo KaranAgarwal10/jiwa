@@ -380,7 +380,7 @@ function windowsBackend() {
           await check();
           verify();
         }
-        if (!place(h, null, box.x, box.y, box.width, box.height, 0x0010))
+        if (!place(h, null, box.x, box.y, box.width, box.height, 0x0014))
           throw Error("Windows could not move the window.");
         await wait(70);
         verify();
@@ -561,7 +561,10 @@ async function minimizeAll({ list = visibleWindows, check, delay = wait }) {
 }
 async function layoutWindow(name, platform = process.platform, group = false) {
   if (platform === "darwin") {
-    const app = apps[name]?.[1] || { notes: "Notes", browser: "Safari" }[name];
+    const extra = { notes: "Notes", browser: "Safari" };
+    const app =
+      (Object.hasOwn(apps, name) ? apps[name]?.[1] : undefined) ||
+      (Object.hasOwn(extra, name) ? extra[name] : undefined);
     if (app) return require("./mac-layout").macLayout(app, undefined, group);
   }
   if (

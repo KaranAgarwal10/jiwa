@@ -51,6 +51,12 @@ header img {
     --color-stop: #b32b27;
     --color-warn: #8d5400;
     --color-outline: #777;
+    --color-off: var(--color-text-3);
+    --color-key-face: var(--color-text-2);
+    --color-key-side: var(--color-text);
+  }
+  .sw::after {
+    background: var(--color-on-light);
   }
   #command img,
   header img {

@@ -104,8 +104,9 @@ class ContextMemory {
     if (this.persist)
       try {
         this.flush();
+        this.storageError = false;
       } catch {
-        this.persist = false;
+        this.storageError = true;
         console.warn("Conversation history could not be saved.");
       }
   }

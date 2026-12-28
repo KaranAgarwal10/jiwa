@@ -35,8 +35,8 @@ window.readPulse((event) => {
 // like a smart speaker's acknowledgement.
 let audio;
 function chime(kind) {
-  audio ??= new AudioContext();
-  if (audio.state === "suspended") audio.resume();
+  if (!audio || audio.state === "closed") audio = new AudioContext();
+  if (audio.state === "suspended") audio.resume().catch(() => {});
   const start = audio.currentTime + 0.03;
   const notes = {
     on: [659.25, 987.77],

@@ -4,6 +4,15 @@ const get = (id) => document.getElementById(id);
 ipcRenderer.on("level", (_, level) =>
   document.dispatchEvent(new CustomEvent("level", { detail: level })),
 );
+let howText = "";
+let scrollLock = false;
+ipcRenderer.on("how", (_, value) => {
+  howText = value || "";
+  if (!scrollLock) {
+    const how = get("how");
+    if (how) how.textContent = howText;
+  }
+});
 // Place the crop so its target sits in the middle, with a ring around it.
 function frame(image, marker) {
   const scale = 320 / image.naturalWidth;
@@ -44,12 +53,16 @@ ipcRenderer.once("proposal", async (_, data) => {
     }
   }
   // Long text has to be read to its end before anyone can allow it.
+  howText = data.how || "";
   const text = get("details");
+  const needsScroll = () =>
+    text.scrollHeight - text.clientHeight - text.scrollTop > 2;
   const read = () => {
-    if (text.scrollHeight - text.clientHeight - text.scrollTop > 2) return;
+    if (needsScroll()) return;
     text.onscroll = null;
+    scrollLock = false;
     get("allow").disabled = false;
-    get("how").textContent = data.how || "";
+    get("how").textContent = howText;
     ipcRenderer.send("opensky:read");
   };
   for (const [id, answer] of [
@@ -60,11 +73,14 @@ ipcRenderer.once("proposal", async (_, data) => {
     get(id).onclick = (event) => {
       if (event.isTrusted) ipcRenderer.send("opensky:review", answer);
     };
+  if (needsScroll()) {
+    scrollLock = true;
+    get("how").textContent = data.scroll || "";
+  }
   ipcRenderer.send(
     "opensky:painted",
     Math.ceil(document.querySelector("main").getBoundingClientRect().height),
   );
   text.onscroll = read;
   read();
-  if (text.onscroll) get("how").textContent = data.scroll || "";
 });

@@ -115,6 +115,7 @@ class PackagedServer {
           delay(500, undefined, { signal: controller.signal }).catch(() => {}),
         ]);
       controller.abort();
+      child.stdin?.end();
       child.kill();
       if (this.child === child) this.child = null;
       throw cause;
@@ -132,7 +133,12 @@ class PackagedServer {
     for (;;) {
       const res = await this.request(url + "/health", options).catch(() => {});
       signal.throwIfAborted();
-      if (res?.ok && (await res.json().catch(() => {}))?.status === "ok") break;
+      if (res?.ok) {
+        const data = await res.json().catch(() => {});
+        if (data?.status === "ok") break;
+      } else {
+        res?.body?.cancel?.().catch(() => {});
+      }
       await delay(wait, undefined, { signal }).catch(() =>
         signal.throwIfAborted(),
       );

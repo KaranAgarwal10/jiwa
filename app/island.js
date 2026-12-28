@@ -73,7 +73,7 @@ function workspace() {
 // Each screen's notch: the screen's frame to find it among Electron's
 // displays, the notch's left edge on that screen and its size.
 function readNotches() {
-  if (process.platform !== "darwin") return [];
+  if (process.platform !== "darwin" || process.arch !== "arm64") return [];
   try {
     const { named, sel, object, count, item, answers, box } = objc();
     const screens = object(named("NSScreen"), sel("screens"));

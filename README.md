@@ -6,8 +6,8 @@
 
 Control your Windows PC or Mac by voice in **Hindi, English or Hinglish**.
 
-[![Jiwa v0.9.4 release notes](https://img.shields.io/badge/release-v0.9.4-5365bc?style=flat-square)](releases/v0.9.4.md)
-[![Release downloads](https://img.shields.io/badge/downloads-2000-245bb7?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases)
+[![Jiwa v0.9.5 release notes](https://img.shields.io/badge/release-v0.9.5-5365bc?style=flat-square)](releases/v0.9.5.md)
+[![Release downloads](https://img.shields.io/github/downloads/KaranAgarwal10/jiwa/total?style=flat-square&color=245bb7)](https://github.com/KaranAgarwal10/jiwa/releases)
 [![GitHub stars](https://img.shields.io/github/stars/KaranAgarwal10/jiwa?style=flat-square&color=19786c)](https://github.com/KaranAgarwal10/jiwa/stargazers)
 [![Windows and macOS](https://img.shields.io/badge/OS-Windows%20%2B%20macOS-0e7490?style=flat-square)](#download)
 [![MIT license](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
@@ -21,24 +21,25 @@ Control your Windows PC or Mac by voice in **Hindi, English or Hinglish**.
 ## Download
 
 [![Download Jiwa for Windows](https://img.shields.io/badge/Download-Windows-125bcb?style=for-the-badge)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe)
+[![Download Jiwa portable for Windows](https://img.shields.io/badge/Download-Windows%20Portable-3b4d9a?style=for-the-badge)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Portable.zip)
 [![Download Jiwa for Mac](https://img.shields.io/badge/Download-Mac%20%C2%B7%20Apple%20silicon-282d40?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg)
 
 [Releases · KaranAgarwal10/jiwa](https://github.com/KaranAgarwal10/jiwa/releases)
 
 <sub>Latest published build · Windows 10/11 x64 (unsigned) · Apple silicon Mac (not notarized)</sub>
 
-## What's new in v0.9.4
+## What's new in v0.9.5
 
-Stability, security, performance, and cross-platform fixes across the desktop app, voice pipeline, UI, and release workflow.
+Broad audit and hardening release across core runtime, AI providers, voice, platform integration, UI/accessibility, CI packaging, and tests.
 
-- **Security & reliability** — Hardened IPC sender/frame validation, switched preferences and encrypted history to atomic writes, fixed race/crash paths across window controls and approvals, and tightened provider key checks.
-- **Performance & memory** — Lowered idle CPU/GPU usage (skipped hidden canvas animations, cached styles and lookups), reduced image decode overhead, and fixed audio, timer, listener, and process leaks.
-- **Voice, AI & controls** — Improved Gemini/OpenRouter/Codex error handling and barge-in thresholds, added Hindi command synonyms and negation matching, and fixed Windows, Linux, and macOS native input and UI edge cases.
-- **CI & packaging** — Added lockfile verification, architecture checks, and unpacked-file validation to the release pipeline.
+- **Security & core hardening** — Added Electron permission request/check handlers, tightened `openLink` host allowlisting and download HTTPS/redirect checks, hardened `codex` PATH handling and `record` file flags, added CSP `base-uri 'none'; form-action 'none'` in overlay/bar/setup views, and fixed `island.js` Intel macOS `arm64` guarding.
+- **Voice, AI & localization** — Fixed Hindi/Hinglish math (`ko...se ghata`), command parsing, and speech/realtime error handling, completed 571-key i18n parity across `ko`, `zh-Hans`, and `zh-Hant`, and improved Gemini/OpenAI/Codex/chat-stream error and cleanup paths.
+- **UI, controls & platform** — Improved light/dark mode contrast tokens and accessibility, tightened `cost.js`/`guard.js` review rules, fixed macOS `CGEvent` and GNOME portal guards, and prevented frame-after-close and window-control races.
+- **CI, build & test reliability** — Updated `release.yml` to run tag checks, `check-dependencies.js`, and `npm test`, fixed `dist:linux` packaging and `verify-windows.ps1` PS 5.1 syntax, and replaced flaky sleeps with deterministic test timers and cleanups.
 
-Read the full changelog in the [v0.9.4 release notes](releases/v0.9.4.md).
+Read the full changelog in the [v0.9.5 release notes](releases/v0.9.5.md).
 
-## What you can do in v0.9.4
+## What you can do in v0.9.5
 
 - **Browse** — “Naye tab mein YouTube kholo.” → “Aadha page neeche scroll karo.”
 - **Point and click** — “Review button par mouse le jao.” → “Right wala.” → “Ab ispe click karo.”
@@ -95,7 +96,7 @@ npm test                     # run the tests
 npx electron-builder --win   # build the Windows installer into dist/
 ```
 
-See [Testing Jiwa](https://github.com/KaranAgarwal10/jiwa/blob/main/TESTING.md) for the test data and desktop checks. Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.4` starts the [Windows and Mac release workflow](https://github.com/KaranAgarwal10/jiwa/blob/main/.github/workflows/release.yml).
+See [Testing Jiwa](https://github.com/KaranAgarwal10/jiwa/blob/main/TESTING.md) for the test data and desktop checks, the [Jiwa Wiki](https://github.com/KaranAgarwal10/jiwa/wiki) for full documentation, [Security](SECURITY.md), and [Analytics](ANALYTICS.md). Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.5` starts the [Windows and Mac release workflow](https://github.com/KaranAgarwal10/jiwa/blob/main/.github/workflows/release.yml).
 
 <div align="center">
 
@@ -113,7 +114,7 @@ See [Testing Jiwa](https://github.com/KaranAgarwal10/jiwa/blob/main/TESTING.md) 
 
 Maintainer of this fork of **Jiwa** — focused on making voice-controlled desktop automation faster, safer, and more reliable across Windows, macOS, and Linux.
 
-For **v0.9.4**, I shipped fixes across IPC security, atomic persistence, memory and CPU performance, voice/AI provider handling, cross-platform controls, and release packaging.
+For **v0.9.5**, I shipped a comprehensive audit and hardening pass across core security, AI providers, Hindi/Hinglish voice and i18n, cross-platform UI/controls, CI packaging, and deterministic tests.
 
 If you find this repository helpful, please consider [**starring the repository**](https://github.com/KaranAgarwal10/jiwa), **following me on [GitHub](https://github.com/KaranAgarwal10)**, and **following me on [LinkedIn](https://www.linkedin.com/in/karan-agarwal-ai/)**. Always happy to collaborate or hear your feedback!
 

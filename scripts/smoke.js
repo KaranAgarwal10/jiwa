@@ -26,6 +26,11 @@ const dir = fs.mkdtempSync(
   require("node:path").join(require("node:os").tmpdir(), "opensky-test-"),
 );
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 // Keep a login entry out of the real desktop config while the smoke test runs.
 const xdg = require("node:path").join(dir, "xdg");
 process.env.XDG_CONFIG_HOME = xdg;
@@ -222,11 +227,13 @@ app
         ),
         page + " has a button without a name or too small to press",
       );
-      if (process.env.SKY_TEST_IMAGES)
+      if (process.env.SKY_TEST_IMAGES) {
+        fs.mkdirSync(process.env.SKY_TEST_IMAGES, { recursive: true });
         fs.writeFileSync(
           require("node:path").join(process.env.SKY_TEST_IMAGES, page + ".png"),
           (await bar.webContents.capturePage()).toPNG(),
         );
+      }
     }
     // On a short display the page scrolls and the window never grows past it.
     const matchDisplay = screen.getDisplayMatching;

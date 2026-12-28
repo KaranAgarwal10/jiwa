@@ -33,9 +33,10 @@ const otherKeys = { primary: "Ctrl", meta: "Win", enter: "Enter" };
 function keyNames(chord, platform = process.platform) {
   const mac = platform === "darwin";
   const names = mac ? macKeys : otherKeys;
-  return chord
+  return String(chord || "")
     .split("+")
-    .map((key) => names[key] || key[0].toUpperCase() + key.slice(1))
+    .filter(Boolean)
+    .map((key) => names[key.toLowerCase()] || key[0].toUpperCase() + key.slice(1))
     .join(mac ? " " : " + ");
 }
 
@@ -83,19 +84,23 @@ function question(
     );
   };
   if (action === "close_tab") {
-    title = "Close browser tabs (" + step.text + ")?";
-    details = "Check for unsaved work. Jiwa will click the tab close button.";
+    title = tr("Close browser tabs ({target})?", {
+      target: visible(step.text),
+    });
+    details = tr(
+      "Check for unsaved work. Jiwa will click the tab close button.",
+    );
   } else if (action === "close_window") {
-    title = "Close the " + step.text + " window?";
-    details = "Check for unsaved work. Jiwa will not force quit.";
+    title = tr("Close the {target} window?", { target: visible(step.text) });
+    details = tr("Check for unsaved work. Jiwa will not force quit.");
   } else if (action === "save_screenshot") {
-    title = "Save a screenshot?";
-    details =
-      "Save the primary screen as a PNG in " +
-      (step.text === "choose"
-        ? "a folder you choose"
-        : step.text || "Pictures / Jiwa") +
-      ".";
+    title = tr("Save a screenshot?");
+    details = tr("Save the primary screen as a PNG in {folder}.", {
+      folder:
+        step.text === "choose"
+          ? tr("a folder you choose")
+          : visible(step.text || "Pictures / Jiwa"),
+    });
   } else if (kind === "pay") {
     title = tr("Pay for this?");
     details = effect();

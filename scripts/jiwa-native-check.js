@@ -4,13 +4,29 @@ const { app, BrowserWindow, screen } = require("electron");
 const ffi = require("koffi"),
   assert = require("node:assert/strict");
 const wait = require("node:timers/promises").setTimeout;
-app.setPath(
-  "userData",
-  require("node:fs").mkdtempSync(
-    require("node:path").join(require("node:os").tmpdir(), "jiwa-native-"),
-  ),
+if (process.platform !== "win32" || process.arch !== "x64") {
+  console.log(
+    "Skipping Windows x64 native check on " +
+      process.platform +
+      "/" +
+      process.arch,
+  );
+  return app.exit(0);
+}
+const fs = require("node:fs");
+const dir = fs.mkdtempSync(
+  require("node:path").join(require("node:os").tmpdir(), "jiwa-native-"),
 );
-setTimeout(() => app.exit(1), 10000).unref();
+app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
+setTimeout(() => {
+  console.error("Native check timed out");
+  app.exit(1);
+}, 10000).unref();
 app
   .whenReady()
   .then(async () => {

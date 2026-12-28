@@ -34,7 +34,7 @@ function supported(steps) {
   validate(steps);
   const blocked = steps.find((s) => unsupported.includes(s.action));
   if (blocked)
-    throw Error(blocked.action.replace("_", " ") + " needs the desktop app.");
+    throw Error(blocked.action.replaceAll("_", " ") + " needs the desktop app.");
 }
 
 function createRunner({
@@ -84,7 +84,10 @@ function createRunner({
       const exact =
         (method === "click" && exactClick) ||
         (method === "scroll" && step.x != null);
-      if (exact && (current.x !== last.x || current.y !== last.y))
+      if (
+        exact &&
+        (Math.round(current.x) !== last.x || Math.round(current.y) !== last.y)
+      )
         throw Error("Paused · The pointer moved off target");
       cancelled();
       if (
@@ -165,7 +168,7 @@ function createRunner({
         if (a.includes("click") || (a === "scroll" && windows))
           observed = await check();
       }
-      if (pointerInput && windows) await align(last, observed, { send, read });
+      if (a === "scroll" && windows) await align(last, observed, { send, read });
       if (a.includes("click")) {
         const current = await check();
         if (exactClick) await align(last, current, { send, read });

@@ -52,11 +52,13 @@ function wantedWidth() {
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
   const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
+  const sample =
+    mode === "listening" && muted ? $("words").textContent : said || hint;
   return Math.min(
     400,
     Math.max(
       220,
-      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118),
+      Math.ceil(measure.measureText(sample).width) + (extra[mode] || 118),
     ),
   );
 }
@@ -263,6 +265,8 @@ function showReply(text, immediate = false) {
 }
 // A problem or a decision. The main process sends the words and names the
 // action behind each button. Nothing here can approve anything.
+const clampPercent = (value) =>
+  Math.max(0, Math.min(100, Number(value) || 0));
 function notice({ title, text, left, right, progress }) {
   mode = "idle";
   said = "";
@@ -280,7 +284,7 @@ function notice({ title, text, left, right, progress }) {
     h("b.sh", null, title),
     h("p.sp2", { dir: "auto" }, text),
     progress !== undefined &&
-      h(".prog", null, h("i", { style: `width:${progress}%` })),
+      h(".prog", null, h("i", { style: `width:${clampPercent(progress)}%` })),
     (left || right) && two(...buttons.filter(Boolean)),
   );
   announce(title + ". " + text);
@@ -341,14 +345,16 @@ input.oninput = () => {
   refresh();
   if (!prefs?.wayland && input.value.length === 1) sky.send("warm");
 };
-$("gear").onfocus = () => {
+const keepWide = () => {
   over = true;
   refresh();
 };
-$("gear").onblur = () => {
+const dropWide = () => {
   over = panel.matches(":hover");
   refresh();
 };
+$("gear").onfocus = $("hideBar").onfocus = keepWide;
+$("gear").onblur = $("hideBar").onblur = dropWide;
 function release() {
   version++;
   releaseDisplay();
@@ -388,7 +394,10 @@ function playReply(bytes) {
     nextReply > context.currentTime + 20
   )
     return;
-  const pcm = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const pcm =
+    bytes instanceof ArrayBuffer
+      ? new DataView(bytes)
+      : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const buffer = context.createBuffer(1, bytes.byteLength / 2, 24000);
   const samples = buffer.getChannelData(0);
   for (let i = 0; i < samples.length; i++)
@@ -417,6 +426,7 @@ function reset() {
   clearTimeout(audioTimer);
   clearTimeout(hintTimer);
   clearTimeout(doneTimer);
+  clearInterval(recordTimer);
   context?.close().catch(() => {});
   context = null;
   stream?.getTracks().forEach((t) => t.stop());
@@ -691,8 +701,10 @@ sky.on("ui", async (name, data) => {
       if ($("settings").hidden) input.focus();
       break;
     case "draft":
-      input.value = data;
-      refresh();
+      if (typeof data === "string") {
+        input.value = data;
+        refresh();
+      }
       break;
     case "listen":
       if (!voice) beginVoice();
@@ -761,8 +773,14 @@ sky.on("ui", async (name, data) => {
     case "update":
       // Progress stays where it is. Closing it doesn't stop the download.
       if ($("sheet").dataset.kind === "update") {
-        const bar = $("sheet").querySelector(".prog i");
-        if (bar) bar.style.width = data.percent + "%";
+        if (data.title !== updateTitle) {
+          updateTitle = data.title;
+          notice({ ...data, progress: data.percent });
+          $("sheet").dataset.kind = "update";
+        } else {
+          const bar = $("sheet").querySelector(".prog i");
+          if (bar) bar.style.width = clampPercent(data.percent) + "%";
+        }
       } else if (
         (!data.percent || data.title !== updateTitle) &&
         $("sheet").hidden &&

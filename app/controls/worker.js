@@ -14,8 +14,9 @@ parentPort.on("message", async ({ method, target, aborted }) => {
         return Atomics.load(aborted, 0) !== 0;
       },
     };
-    const result =
-      !signal.aborted && (await adapter[method]({ ...target, signal }));
+    const result = signal.aborted
+      ? null
+      : await adapter[method]({ ...target, signal });
     parentPort.postMessage(result);
   } catch {
     parentPort.postMessage(null);

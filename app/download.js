@@ -18,9 +18,21 @@ async function download(
   const { url, size, algorithm = "sha256", digest, encoding = "hex" } = item;
   const part = file + ".part";
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (new URL(url).protocol !== "https:") throw new DownloadError("failed");
   if (fs.existsSync(file) && fs.statSync(file).size === size) {
-    progress?.(size, size);
-    return file;
+    const hash = createHash(algorithm);
+    try {
+      for await (const chunk of fs.createReadStream(file, { signal }))
+        hash.update(chunk);
+    } catch (error) {
+      if (signal?.aborted) throw new DownloadError("cancelled");
+      throw new DownloadError("stopped");
+    }
+    if (hash.digest(encoding) === digest) {
+      progress?.(size, size);
+      return file;
+    }
+    fs.rmSync(file, { force: true });
   }
   let have = fs.existsSync(part) ? fs.statSync(part).size : 0;
   if (have > size) {
@@ -43,6 +55,7 @@ async function download(
       alive();
       const response = await request(url, {
         headers: have ? { Range: `bytes=${have}-` } : {},
+        redirect: "error",
         signal: AbortSignal.any([stalled.signal, ...(signal ? [signal] : [])]),
       });
       if (new URL(response.url || url).protocol !== "https:")
@@ -52,6 +65,7 @@ async function download(
         have = 0;
       } else if (response.status !== (have ? 206 : 200))
         throw new DownloadError("failed");
+      if (!response.body) throw new DownloadError("failed");
       progress?.(have, size);
       for await (const chunk of response.body) {
         alive();
@@ -64,7 +78,7 @@ async function download(
     } catch (error) {
       if (signal?.aborted) throw new DownloadError("cancelled");
       if (error instanceof DownloadError) throw error;
-      throw new DownloadError(error.code === "ENOSPC" ? "space" : "stopped");
+      throw new DownloadError(error?.code === "ENOSPC" ? "space" : "stopped");
     } finally {
       clearTimeout(timer);
       await handle.close();
@@ -72,8 +86,13 @@ async function download(
     if (have < size) throw new DownloadError("stopped");
   }
   const hash = createHash(algorithm);
-  for await (const chunk of fs.createReadStream(part, { signal }))
-    hash.update(chunk);
+  try {
+    for await (const chunk of fs.createReadStream(part, { signal }))
+      hash.update(chunk);
+  } catch {
+    if (signal?.aborted) throw new DownloadError("cancelled");
+    throw new DownloadError("stopped");
+  }
   if (hash.digest(encoding) !== digest) {
     fs.rmSync(part, { force: true });
     throw new DownloadError("changed");

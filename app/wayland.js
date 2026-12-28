@@ -8,6 +8,7 @@ function scrollSteps(dy) {
 }
 
 function focused(node) {
+  if (!node || typeof node !== "object") return;
   if (node.focused === true && node.pid) return node;
   for (const child of [...(node.nodes || []), ...(node.floating_nodes || [])]) {
     const match = focused(child);
@@ -60,9 +61,14 @@ function waylandCommands(env, exec) {
   }
 
   async function target(signal) {
+    const raw = await read(niri ? "outputs" : "get_outputs", signal);
     const outputs = niri
-      ? Object.values(await read("outputs", signal)).filter((o) => o.logical)
-      : (await read("get_outputs", signal)).filter((o) => o.active === true);
+      ? raw && typeof raw === "object"
+        ? Object.values(raw).filter((o) => o?.logical)
+        : []
+      : Array.isArray(raw)
+        ? raw.filter((o) => o?.active === true)
+        : [];
     const output = outputs[0]?.name;
     if (outputs.length !== 1 || typeof output !== "string" || !output)
       throw Error("Use one active display on niri or Sway.");
@@ -83,7 +89,8 @@ function waylandCommands(env, exec) {
       (step.x !== 0 || step.y !== 0 || step.w !== 1000 || step.h !== 1000)
     )
       throw Error("Invalid region");
-    if (step.action === "scroll" && !step.dy) return;
+    if (step.action === "scroll" && (!Number.isFinite(step.dy) || !step.dy))
+      return;
     // Check that the IPC socket belongs to the session with our bar in focus.
     if ((await active(signal)).pid !== process.pid)
       throw Error("Check your niri or Sway session.");

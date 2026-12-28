@@ -26,8 +26,15 @@ function openTerminal(file) {
     fs.closeSync(fd);
     return null;
   }
+  let input;
+  try {
+    input = new tty.ReadStream(fd);
+  } catch {
+    fs.closeSync(fd);
+    return null;
+  }
   return {
-    input: new tty.ReadStream(fd),
+    input,
     write: (text) => fs.writeSync(fd, text),
   };
 }
@@ -59,11 +66,27 @@ function describe({ action, x, y, dy, text }) {
 
 function answer(lines, signal) {
   return new Promise((resolve, reject) => {
-    const abort = () => reject(Error("Cancelled"));
+    const cleanup = () => {
+      signal?.removeEventListener("abort", abort);
+      lines.removeListener("line", onLine);
+      lines.removeListener("close", onClose);
+    };
+    const abort = () => {
+      cleanup();
+      reject(Error("Cancelled"));
+    };
+    const onLine = (line) => {
+      cleanup();
+      resolve(line);
+    };
+    const onClose = () => {
+      cleanup();
+      resolve("");
+    };
     if (signal?.aborted) return abort();
     signal?.addEventListener("abort", abort, { once: true });
-    lines.once("line", resolve);
-    lines.once("close", () => resolve(""));
+    lines.once("line", onLine);
+    lines.once("close", onClose);
   });
 }
 
@@ -71,7 +94,7 @@ function terminalApprover({
   open = openTerminal,
   code = () => String(randomInt(1000, 10000)),
 } = {}) {
-  return async function approve(steps, signal) {
+  return async function approve(steps, signal, readLine) {
     // A cancelled batch must not show its prompt over the next request's.
     if (signal?.aborted) throw Error("Cancelled");
     const terminal = open();
@@ -80,13 +103,19 @@ function terminalApprover({
         "Paused · Clicks and typing need approval in a terminal. Nothing was sent.",
       );
     const expected = code();
+    const prompt =
+      "\nOpensky wants to:\n" +
+      steps.map((s) => "  " + describe(s) + "\n").join("") +
+      `Type ${expected} and press Enter to allow, anything else to refuse: `;
+    if (terminal.shared && readLine) {
+      terminal.write(prompt);
+      if ((await readLine(signal)).trim() !== expected)
+        throw Error("Action cancelled");
+      return;
+    }
     const lines = createInterface({ input: terminal.input, terminal: false });
     try {
-      terminal.write(
-        "\nOpensky wants to:\n" +
-          steps.map((s) => "  " + describe(s) + "\n").join("") +
-          `Type ${expected} and press Enter to allow, anything else to refuse: `,
-      );
+      terminal.write(prompt);
       if ((await answer(lines, signal)).trim() !== expected)
         throw Error("Action cancelled");
     } finally {

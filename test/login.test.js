@@ -5,7 +5,11 @@ const os = require("node:os");
 const path = require("node:path");
 const { Login, LOGIN_FLAG } = require("../app/login");
 
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "opensky-login-"));
+const temp = (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-login-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
 const desktop = (xdg) => path.join(xdg, "autostart", "opensky.desktop");
 
 // Read an Exec line the way a session does: unescape the desktop entry string
@@ -42,8 +46,8 @@ const execArgs = (value) => {
   return out.map((arg) => arg.replaceAll("%%", "%"));
 };
 
-test("Linux writes an XDG autostart entry for the AppImage and removes it", () => {
-  const xdg = temp();
+test("Linux writes an XDG autostart entry for the AppImage and removes it", (t) => {
+  const xdg = temp(t);
   const appimage = "/home/u/Apps/Opensky-0.6.3-linux-x64.AppImage";
   const login = new Login({
     platform: "linux",
@@ -67,8 +71,8 @@ test("Linux writes an XDG autostart entry for the AppImage and removes it", () =
   login.set(false);
 });
 
-test("Linux resolves unpackaged Electron, quoting and default XDG home", () => {
-  const home = temp();
+test("Linux resolves unpackaged Electron, quoting and default XDG home", (t) => {
+  const home = temp(t);
   const login = new Login({
     platform: "linux",
     env: { HOME: home },
@@ -86,7 +90,7 @@ test("Linux resolves unpackaged Electron, quoting and default XDG home", () => {
   for (const path of ['/tmp/a"b', "/tmp/a\\b", "/tmp/a$b", "/tmp/a`b"]) {
     const other = new Login({
       platform: "linux",
-      env: { XDG_CONFIG_HOME: temp() },
+      env: { XDG_CONFIG_HOME: temp(t) },
       execPath: path,
     });
     other.set(true);
@@ -100,7 +104,7 @@ test("Linux resolves unpackaged Electron, quoting and default XDG home", () => {
   // the desktop entry level, so the file holds two of each.
   const slash = new Login({
     platform: "linux",
-    env: { XDG_CONFIG_HOME: temp() },
+    env: { XDG_CONFIG_HOME: temp(t) },
     execPath: "/tmp/a\\b",
   });
   slash.set(true);
@@ -111,7 +115,7 @@ test("Linux resolves unpackaged Electron, quoting and default XDG home", () => {
   );
   const dollar = new Login({
     platform: "linux",
-    env: { XDG_CONFIG_HOME: temp() },
+    env: { XDG_CONFIG_HOME: temp(t) },
     execPath: "/tmp/a$b",
   });
   dollar.set(true);
@@ -122,7 +126,7 @@ test("Linux resolves unpackaged Electron, quoting and default XDG home", () => {
   );
   const percent = new Login({
     platform: "linux",
-    env: { XDG_CONFIG_HOME: temp() },
+    env: { XDG_CONFIG_HOME: temp(t) },
     execPath: "/tmp/a%sb",
   });
   percent.set(true);
@@ -134,14 +138,14 @@ test("Linux resolves unpackaged Electron, quoting and default XDG home", () => {
     assert.throws(() => {
       new Login({
         platform: "linux",
-        env: { XDG_CONFIG_HOME: temp() },
+        env: { XDG_CONFIG_HOME: temp(t) },
         execPath: bad,
       }).set(true);
     });
 });
 
-test("an entry Opensky did not create is preserved and never claimed", () => {
-  const xdg = temp();
+test("an entry Opensky did not create is preserved and never claimed", (t) => {
+  const xdg = temp(t);
   const file = desktop(xdg);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const mine = [
@@ -166,7 +170,7 @@ test("a symlinked autostart entry is left alone", (t) => {
   // Windows only lets an elevated process create a symlink, so the Linux
   // behavior is covered on the macOS and Linux runners instead.
   if (process.platform === "win32") return t.skip("needs symlink rights");
-  const xdg = temp();
+  const xdg = temp(t);
   const file = desktop(xdg);
   const target = path.join(xdg, "real.desktop");
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -181,7 +185,7 @@ test("a symlinked autostart entry is left alone", (t) => {
 });
 
 test("a broken autostart path reports an error and stays untouched", (t) => {
-  const xdg = temp();
+  const xdg = temp(t);
   const wrong = path.join(xdg, "autostart");
   const login = new Login({ platform: "linux", env: { XDG_CONFIG_HOME: xdg } });
   if (process.platform === "win32") {
@@ -210,8 +214,8 @@ test("a broken autostart path reports an error and stays untouched", (t) => {
   else assert.equal(fs.readFileSync(wrong, "utf8"), "not a folder");
 });
 
-test("a disabled Opensky entry reports off and turning it off removes it", () => {
-  const xdg = temp();
+test("a disabled Opensky entry reports off and turning it off removes it", (t) => {
+  const xdg = temp(t);
   const login = new Login({ platform: "linux", env: { XDG_CONFIG_HOME: xdg } });
   for (const line of ["Hidden=true", "X-GNOME-Autostart-enabled=false"]) {
     login.set(true);
@@ -337,10 +341,10 @@ test("macOS uses Electron mainAppService login item and does not rely on a flag"
   assert.equal(login.launchedAtLogin(), true);
 });
 
-test("set rejects non-boolean input and unavailable platforms", () => {
+test("set rejects non-boolean input and unavailable platforms", (t) => {
   const login = new Login({
     platform: "linux",
-    env: { XDG_CONFIG_HOME: temp() },
+    env: { XDG_CONFIG_HOME: temp(t) },
   });
   assert.throws(() => login.set("yes"), /true or false/);
   assert.throws(() => login.set(1), /true or false/);
@@ -349,7 +353,7 @@ test("set rejects non-boolean input and unavailable platforms", () => {
       new Login({
         platform: "freebsd",
         app: fakeApp(),
-        env: { XDG_CONFIG_HOME: temp() },
+        env: { XDG_CONFIG_HOME: temp(t) },
       }).set(true),
     /installed app/,
   );

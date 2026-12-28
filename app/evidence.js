@@ -82,7 +82,7 @@ function expectation(step, observation, items) {
     return {
       kind: "submission",
       window: items[0]?.target?.window,
-      old: items.map((c) => c.target.control.id),
+      old: items.map((c) => c.target?.control?.id).filter(Boolean),
     };
   }
   if (step.action !== "click") return;
@@ -211,7 +211,7 @@ function proves(goal, items) {
     const candidates = same.filter(
       (c) =>
         c.role === "button" &&
-        c.target.control.id === goal.id &&
+        c.target?.control?.id === goal.id &&
         Math.abs(c.x - goal.x) < 60 &&
         Math.abs(c.y - goal.y) < 50,
     );
@@ -228,7 +228,7 @@ function proves(goal, items) {
       !!goal.window &&
       same.some(
         (c) =>
-          !goal.old.includes(c.target.control.id) &&
+          !goal.old.includes(c.target?.control?.id) &&
           /^(?:message sent|email sent|view sent message|संदेश भेजा गया)[.!]?$/iu.test(
             c.name,
           ),
@@ -252,7 +252,7 @@ function proves(goal, items) {
       same.some(
         (c) =>
           c.role === "tab" &&
-          c.target.control.selected === true &&
+          c.target?.control?.selected === true &&
           c.name.toLowerCase().includes(goal.title),
       )
     );

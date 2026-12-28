@@ -898,8 +898,19 @@ handle("startAtLogin", (enabled) => {
 });
 handle("openLink", (address) => {
   const url = URL.parse(address);
-  if (url?.protocol !== "https:" || url.username || url.password)
+  if (
+    url?.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port
+  )
     throw Error("Opensky only opens secure web addresses.");
+  const allowedHosts = new Set([
+    ...Object.values(links).map((u) => new URL(u).hostname),
+    "auth.openai.com",
+  ]);
+  if (!allowedHosts.has(url.hostname))
+    throw Error("Opensky only opens known provider and documentation links.");
   return shell.openExternal(url.href);
 });
 handle("openSetup", (step) => setup.open(step));
@@ -1008,7 +1019,7 @@ handle("connect", async (choice) => {
   // Check the form first, so a key is only ever sent to its own service.
   const next = saveConfig(config, prefs, safeStorage, providerEnv);
   const secret = readKey(connection, next, safeStorage, providerEnv);
-  if (slots[connection] && connection !== "custom" && (key || !same))
+  if (slots[connection] && connection !== "custom" && (key.trim() || !same))
     await checkKey(connection, model, secret).catch((error) => {
       throw error.text ? Error(tr(error.text, error.values)) : error;
     });
@@ -1018,7 +1029,7 @@ handle("connect", async (choice) => {
     !whisper &&
     (routerList
       ? !!routerList.find((m) => m.id === model)?.audio
-      : same && model === modelSettings(config, providerEnv).openrouter
+      : same
         ? !!config.routerAudio
         : false);
   next.onboarded = !!config.onboarded;
@@ -1152,10 +1163,15 @@ handle("permissions", async (action) => {
 });
 // One check for everything. The picture is measured here and then dropped.
 handle("testAccess", async () => {
-  if (driver.gnome) await testSharing();
-  const frame = await media("frame");
-  const image = nativeImage.createFromDataURL(frame);
-  if (image.isEmpty()) throw Error("Opensky couldn’t see the screen.");
+  if (driver.gnome) {
+    const image = await testSharing();
+    if (!image || image.isEmpty())
+      throw Error("Opensky couldn’t see the screen.");
+  } else {
+    const frame = await media("frame");
+    const image = nativeImage.createFromDataURL(frame);
+    if (image.isEmpty()) throw Error("Opensky couldn’t see the screen.");
+  }
   if (!busy && !voice) ui("release");
   const state = permissionState();
   if (config.voice !== false && !hearsDirectly() && !linux)
@@ -1264,7 +1280,7 @@ async function testSharing() {
   const token = epoch;
   try {
     await share();
-    await capture();
+    return await capture();
   } finally {
     if (token === epoch) {
       if (!busy && !voice) driver.close();
@@ -1297,8 +1313,10 @@ function watchEscape() {
     globalShortcut.register("Escape", () => {
       const now = Date.now();
       if (now - escapeTime < 1000) {
+        escapeTime = 0;
         stop();
         if (bar && !bar.isDestroyed()) bar.hide();
+        return;
       } else {
         stop();
         watchEscape();
@@ -1443,9 +1461,10 @@ function arm() {
     async () => {
       if (reading) return;
       reading = true;
-      let current;
+      let current, typing;
       try {
         current = await cursor();
+        typing = driver.typing();
       } catch (e) {
         if (id === monitor) stop(e.message);
         return;
@@ -1454,13 +1473,14 @@ function arm() {
       }
       if (id !== monitor) return;
       if (!bar || bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      if (moved(current) || typing || bar.isFocused()) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
     },
     driver.hypr ? 140 : 45,
   ));
+  monitor.unref?.();
 }
 let requestId = 0;
 const requests = new Map();
@@ -1608,11 +1628,24 @@ async function openProgram(name) {
     : programs[name]?.[1];
   if (!target) throw Error("Could not open that app.");
   if (mac) await promisify(execFile)("/usr/bin/open", ["-a", target]);
-  else if (target.endsWith(".exe"))
+  else if (target.endsWith(".exe")) {
+    let spawnTarget = target;
+    if (
+      process.platform === "win32" &&
+      !path.isAbsolute(target) &&
+      process.env.SystemRoot
+    ) {
+      const candidates = [
+        path.join(process.env.SystemRoot, "System32", target),
+        path.join(process.env.SystemRoot, target),
+      ];
+      spawnTarget = candidates.find((p) => fs.existsSync(p)) || target;
+    }
     await new Promise((resolve, reject) => {
-      const child = require("node:child_process").spawn(target, [], {
+      const child = require("node:child_process").spawn(spawnTarget, [], {
         detached: true,
         stdio: "ignore",
+        shell: false,
       });
       child.once("error", reject);
       child.once("spawn", () => {
@@ -1620,6 +1653,7 @@ async function openProgram(name) {
         resolve();
       });
     });
+  }
   else await shell.openExternal(target);
 }
 // What the bar says while something happens. Never the words being typed.
@@ -2601,11 +2635,20 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         ui("record", s.seconds);
         const data = await media("record", s.seconds);
         if (token !== epoch) return;
+        const maxBytes = 100 * 1024 * 1024;
+        const bytes =
+          data instanceof ArrayBuffer
+            ? Buffer.from(data)
+            : ArrayBuffer.isView(data)
+              ? Buffer.from(data.buffer, data.byteOffset, data.byteLength)
+              : null;
+        if (!bytes || !bytes.byteLength || bytes.byteLength > maxBytes)
+          throw Error("Invalid recording data.");
         const file = path.join(
           app.getPath("videos"),
-          "Jiwa-" + Date.now() + ".webm",
+          "Jiwa-" + Date.now() + "-" + randomUUID() + ".webm",
         );
-        await fs.promises.writeFile(file, Buffer.from(data));
+        await fs.promises.writeFile(file, bytes, { flag: "wx", mode: 0o600 });
         result = localOnly
           ? tr(mac ? "Saved to Movies" : "Saved to Videos")
           : "Saved " + path.basename(file);
@@ -3541,15 +3584,6 @@ ipcMain.on("stop", (event, reason) => {
   }
   stop();
 });
-ipcMain.on("quit", (event) => {
-  if (
-    bar &&
-    !bar.isDestroyed() &&
-    event.sender === bar.webContents &&
-    event.senderFrame === bar.webContents.mainFrame
-  )
-    app.quit();
-});
 ipcMain.on("hide", (event) => {
   if (!ours(event)) return;
   stop();
@@ -4223,6 +4257,7 @@ function windowFor(file, options) {
       preload: path.join(__dirname, "preload.js"),
       sandbox: true,
       contextIsolation: true,
+      nodeIntegration: false,
       backgroundThrottling: false,
     },
     ...options,
@@ -4234,7 +4269,10 @@ function windowFor(file, options) {
   win.loadFile(path.join(__dirname, file + ".html")).catch(() => {});
   return win;
 }
+let cleaned = false;
 function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
   studio.close();
   stopSpaceWatch?.();
   dropChain();
@@ -4340,6 +4378,48 @@ else
         onboarded: true,
         reviewMode: config.reviewMode || "never",
       };
+    const isAppWindowMainFrame = (webContents, details = {}) => {
+      if (details.isMainFrame === false) return false;
+      const fromBar =
+        bar && !bar.isDestroyed() && webContents === bar.webContents;
+      const fromHub =
+        hub?.window &&
+        !hub.window.isDestroyed() &&
+        webContents === hub.window.webContents;
+      const fromSetup =
+        setup?.window &&
+        !setup.window.isDestroyed() &&
+        webContents === setup.window.webContents;
+      return Boolean(fromBar || fromHub || fromSetup);
+    };
+    const isAudioMediaAllowed = (webContents, details = {}) => {
+      if (!isAppWindowMainFrame(webContents, details)) return false;
+      if (
+        Array.isArray(details.mediaTypes) &&
+        details.mediaTypes.some((type) => type !== "audio")
+      )
+        return false;
+      if (details.mediaType && details.mediaType !== "audio") return false;
+      return true;
+    };
+    session.defaultSession.setPermissionRequestHandler(
+      (webContents, permission, callback, details) => {
+        if (permission === "media")
+          return callback(isAudioMediaAllowed(webContents, details));
+        if (permission === "clipboard-sanitized-write")
+          return callback(isAppWindowMainFrame(webContents, details));
+        callback(false);
+      },
+    );
+    session.defaultSession.setPermissionCheckHandler(
+      (webContents, permission, _requestingOrigin, details) => {
+        if (permission === "media")
+          return isAudioMediaAllowed(webContents, details);
+        if (permission === "clipboard-sanitized-write")
+          return isAppWindowMainFrame(webContents, details);
+        return false;
+      },
+    );
     session.defaultSession.setDisplayMediaRequestHandler(
       async (req, callback) => {
         if (
@@ -4645,7 +4725,10 @@ else
                   );
               }
             } catch (err) {
-              console.warn("Task setting failed:", err?.message || err);
+              console.warn(
+                "Task setting failed:",
+                err?.code || err?.name || "Error",
+              );
             }
           },
           setAnalytics: (enabled) => metrics.toggle(enabled),

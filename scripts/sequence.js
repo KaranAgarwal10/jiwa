@@ -1,13 +1,21 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { app, BrowserWindow, dialog } = require("electron"),
   cp = require("node:child_process"),
   assert = require("node:assert/strict");
 const wait = require("node:timers/promises").setTimeout;
-app.setPath(
-  "userData",
-  require("fs").mkdtempSync(
-    require("path").join(require("os").tmpdir(), "jiwa-seq-"),
-  ),
-);
+if (process.platform !== "win32") {
+  console.log("Skipping Windows sequence check on " + process.platform);
+  return app.exit(0);
+}
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-seq-"));
+app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 for (const k of Object.keys(process.env))
   if (/API_KEY|^OPENSKY_/.test(k)) delete process.env[k];
 function fail(e) {
@@ -37,10 +45,13 @@ require("../app/main");
 setTimeout(() => fail(Error("timeout")), 18000).unref();
 (async () => {
   await wait(2000);
-  const find = (x) =>
-    BrowserWindow.getAllWindows().find((w) =>
+  const find = (x) => {
+    const win = BrowserWindow.getAllWindows().find((w) =>
       w.webContents.getURL().endsWith(x),
-    ).webContents;
+    );
+    if (!win) throw Error("Window not found: " + x);
+    return win.webContents;
+  };
   const hub = find("jiwa.html"),
     bar = find("bar.html");
   await hub.executeJavaScript("pilot.send('send','YouTube kholo')");
@@ -70,7 +81,9 @@ setTimeout(() => fail(Error("timeout")), 18000).unref();
   await hub.executeJavaScript(
     "pilot.send('send','YouTube par fail search karo')",
   );
+  await wait(750);
   await hub.executeJavaScript("pilot.send('send','calculator khol do')");
+  await wait(750);
   assert.equal(calls.length, 6);
   assert.equal(calls.at(-1), "calc");
   console.log("Chrome failure recovery passed");

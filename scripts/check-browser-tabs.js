@@ -6,6 +6,8 @@ const os = require("node:os");
 const { spawn } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { setTimeout: wait } = require("node:timers/promises");
+if (process.platform !== "win32")
+  throw Error("check-browser-tabs.js runs on Windows only.");
 if (!process.versions.electron)
   require("koffi")
     .load("user32.dll")
@@ -15,6 +17,8 @@ const owner = require("koffi")
   .load("user32.dll")
   .func("uint32_t GetWindowThreadProcessId(void *, _Out_ uint32_t *)");
 async function smoke(count, voice, newTabOnly = false) {
+  if (!process.env.ProgramFiles)
+    throw Error("ProgramFiles environment variable is not set.");
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "JiwaTabs-"));
   const prefix = path.basename(profile);
   const pages = Array.from({ length: count }, (_, i) => {
@@ -268,8 +272,11 @@ async function smoke(count, voice, newTabOnly = false) {
     if (
       path.dirname(fs.realpathSync(profile)) === fs.realpathSync(os.tmpdir()) &&
       /^JiwaTabs-[\w-]+$/.test(prefix)
-    )
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    ) {
+      try {
+        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+      } catch {}
+    }
   }
 }
 module.exports = smoke;

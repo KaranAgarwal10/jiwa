@@ -25,23 +25,29 @@ module.exports = async ({
       : electronPlatformName === "win32"
         ? "win"
         : electronPlatformName;
-  const external =
-    electronPlatformName === "linux"
-      ? ["assets/icon.png", "packaging/omarchy/opensky.lua"].filter((file) =>
-          existsSync(join(packager.projectDir, file)),
-        )
-      : [];
+  const external = electronPlatformName === "linux" ? ["assets/icon.png"] : [];
   const extraResources = [
     ...(packager.config?.extraResources || pkgBuild.extraResources || []),
     ...(packager.config?.[platKey]?.extraResources ||
       pkgBuild[platKey]?.extraResources ||
       []),
   ];
+  for (const resource of extraResources) {
+    const rel =
+      typeof resource === "string"
+        ? resource
+        : typeof resource?.to === "string" && resource.to
+          ? resource.to
+          : "";
+    if (rel && !existsSync(join(root, rel)))
+      throw Error("Missing declared extraResource: " + rel);
+  }
   const entries = verifySources(
     join(root, "app.asar"),
     packager.projectDir,
     external,
     extraResources,
+    ["app/lab.py"],
   );
   const packaged = JSON.parse(
     require("@electron/asar").extractFile(

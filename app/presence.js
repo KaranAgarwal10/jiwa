@@ -56,7 +56,7 @@ class Presence {
         event.senderFrame !== this.menu.webContents.mainFrame
       )
         return;
-      if (Number.isFinite(height)) this.place(Math.ceil(height));
+      if (Number.isFinite(height) && height > 0) this.place(Math.ceil(height));
     });
     ipcMain.on("menu:choose", (event, id) => {
       if (
@@ -142,8 +142,13 @@ class Presence {
     if (this.menu?.isVisible()) return this.menu.hide();
     // A click on the icon also takes the focus away and hides the menu.
     if (Date.now() - (this.hidden || 0) < 250) return;
-    if (!this.menu || this.menu.isDestroyed()) this.createMenu();
+    if (!this.menu || this.menu.isDestroyed()) {
+      this.loadingMenu = false;
+      this.createMenu();
+    }
     const show = () => {
+      this.loadingMenu = false;
+      if (!this.menu || this.menu.isDestroyed()) return;
       const state = this.state();
       this.menu.webContents.send("menu:items", {
         platform: process.platform,
@@ -152,9 +157,12 @@ class Presence {
         items: entries(state),
       });
     };
-    if (this.menu.webContents.isLoading())
-      this.menu.webContents.once("did-finish-load", show);
-    else show();
+    if (this.menu.webContents.isLoading()) {
+      if (!this.loadingMenu) {
+        this.loadingMenu = true;
+        this.menu.webContents.once("did-finish-load", show);
+      }
+    } else show();
   }
   createMenu() {
     const menu = (this.menu = new BrowserWindow({
@@ -173,6 +181,7 @@ class Presence {
         preload: path.join(__dirname, "menu-preload.js"),
         sandbox: true,
         contextIsolation: true,
+        nodeIntegration: false,
       },
     }));
     menu.setAlwaysOnTop(true, "pop-up-menu");
@@ -183,7 +192,10 @@ class Presence {
     menu.on("hide", () => (this.hidden = Date.now()));
     // If it can't load, the system's own menu still works.
     menu.webContents.on("did-fail-load", () => {
-      if (this.menu === menu) this.menu = null;
+      if (this.menu === menu) {
+        this.menu = null;
+        this.loadingMenu = false;
+      }
       if (!menu.isDestroyed()) menu.destroy();
       this.tray?.popUpContextMenu(Menu.buildFromTemplate(this.template()));
     });
@@ -191,8 +203,18 @@ class Presence {
   }
   place(height) {
     if (!this.menu || this.menu.isDestroyed() || !this.tray) return;
+    const icon = this.tray.getBounds();
+    const middle = {
+      x: Math.round(icon.x + icon.width / 2),
+      y: Math.round(icon.y + icon.height / 2),
+    };
+    const { workArea } = screen.getDisplayNearestPoint(middle);
+    const clampedHeight = Math.max(
+      1,
+      Math.min(height, Math.max(1, workArea.height - 20)),
+    );
     this.menu.setBounds(
-      beside(this.tray.getBounds(), { width, height }, (point) =>
+      beside(icon, { width, height: clampedHeight }, (point) =>
         screen.getDisplayNearestPoint(point),
       ),
     );
@@ -215,12 +237,10 @@ function beside(icon, size, displayAt) {
       workArea.x + workArea.width - size.width - 10,
     ),
   );
-  const y = top
-    ? Math.max(workArea.y + 5, icon.y + icon.height + 5)
-    : Math.min(
-        workArea.y + workArea.height - size.height - 10,
-        icon.y - size.height - 10,
-      );
+  const minY = workArea.y + 5;
+  const maxY = Math.max(minY, workArea.y + workArea.height - size.height - 10);
+  const rawY = top ? icon.y + icon.height + 5 : icon.y - size.height - 10;
+  const y = Math.max(minY, Math.min(rawY, maxY));
   return { x, y, ...size };
 }
 module.exports = { Presence, entries, beside };

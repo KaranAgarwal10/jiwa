@@ -42,6 +42,7 @@ function drawWave(canvas, level, time, colors) {
   }
   palette ??= readWaveColors(canvas);
   const context = canvas.getContext("2d");
+  if (!context) return palette;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, width, height);
   const base = height - 1.5;
@@ -74,6 +75,7 @@ class Wave {
     this.canvas = canvas;
     this.level = this.target = 0;
     this.colors = null;
+    this.running = false;
     this.still = matchMedia("(prefers-reduced-motion: reduce)");
     this.scheme = matchMedia("(prefers-color-scheme: light)");
     this._onScheme = () => {
@@ -83,8 +85,13 @@ class Wave {
   }
   set(level) {
     this.target = Math.max(0, Math.min(1, level));
+    if (this.running && this.still.matches) {
+      this.level = this.target;
+      this.colors = drawWave(this.canvas, this.level, 0, this.colors);
+    }
   }
   start() {
+    this.running = true;
     if (this.frame) return;
     this.colors = readWaveColors(this.canvas);
     const step = (time) => {
@@ -101,9 +108,14 @@ class Wave {
     this.frame = requestAnimationFrame(step);
   }
   stop() {
+    this.running = false;
     cancelAnimationFrame(this.frame);
     this.frame = null;
     this.level = this.target = 0;
+  }
+  destroy() {
+    this.stop();
+    this.scheme.removeEventListener?.("change", this._onScheme);
   }
 }
 // Speech sits between about -50 and -15 dB. Map that range to the ridge.

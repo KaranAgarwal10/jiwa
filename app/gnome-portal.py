@@ -40,8 +40,13 @@ class Names(ctypes.Structure):
     ]
 
 
-def layout_keys(layout, variant=""):
-    """Map each character a layout types, with or without Shift, to its key."""
+_xkb = None
+
+
+def _load_xkb():
+    global _xkb
+    if _xkb is not None:
+        return _xkb
     xkb = ctypes.CDLL("libxkbcommon.so.0")
     pointer, number = ctypes.c_void_p, ctypes.c_uint32
     for name, result, *args in (
@@ -64,7 +69,17 @@ def layout_keys(layout, variant=""):
     ):
         function = getattr(xkb, name)
         function.restype, function.argtypes = result, args
+    _xkb = xkb
+    return xkb
+
+
+def layout_keys(layout, variant=""):
+    """Map each character a layout types, with or without Shift, to its key."""
+    xkb = _load_xkb()
+    number = ctypes.c_uint32
     context = xkb.xkb_context_new(0)
+    if not context:
+        return {}
     names = Names(None, None, layout.encode(), variant.encode(), None)
     keymap = xkb.xkb_keymap_new_from_names(context, ctypes.byref(names), 0)
     found = {}
@@ -368,13 +383,19 @@ class Desktop:
         reply, fds = self.call(
             CAST, "OpenPipeWireRemote", V("(oa{sv})", (self.session, {})), fds=True
         )
+        if fds is None:
+            raise RuntimeError("GNOME did not provide a PipeWire stream.")
         fd = fds.get(reply.unpack()[0])
-        self.pipeline = Gst.parse_launch(
-            "pipewiresrc fd=%d path=%d always-copy=true ! "
-            "video/x-raw,format=(string){BGRx,BGRA},max-framerate=30/1 ! "
-            "appsink name=screen max-buffers=1 drop=true sync=false "
-            "emit-signals=true" % (fd, self.node)
-        )
+        try:
+            self.pipeline = Gst.parse_launch(
+                "pipewiresrc fd=%d path=%d always-copy=true ! "
+                "video/x-raw,format=(string){BGRx,BGRA},max-framerate=30/1 ! "
+                "appsink name=screen max-buffers=1 drop=true sync=false "
+                "emit-signals=true" % (fd, self.node)
+            )
+        except Exception:
+            os.close(fd)
+            raise
         sink = self.pipeline.get_by_name("screen")
         sink.connect("new-sample", self.received)
         bus = self.pipeline.get_bus()
@@ -415,10 +436,13 @@ class Desktop:
         if meta:
             self.observed = received
             caps = sample.get_caps().get_structure(0)
+            width, height = caps.get_value("width"), caps.get_value("height")
+            if not width or not height or width <= 0 or height <= 0:
+                return False
             # Frames use physical pixels. Input uses logical coordinates.
             point = (
-                self.origin[0] + meta.x * self.size[0] / caps.get_value("width"),
-                self.origin[1] + meta.y * self.size[1] / caps.get_value("height"),
+                self.origin[0] + meta.x * self.size[0] / width,
+                self.origin[1] + meta.y * self.size[1] / height,
             )
             if point != self.cursor:
                 ours = self.target and all(
@@ -458,8 +482,13 @@ class Desktop:
         return reply.unpack()[0] / 1000
 
     def poll(self):
-        idle = self.idle()
-        self.activity.update(time.monotonic(), idle)
+        if self.stopping:
+            return False
+        try:
+            idle = self.idle()
+            self.activity.update(time.monotonic(), idle)
+        except GLib.Error:
+            pass
         return True
 
     def closed(self):
@@ -477,6 +506,8 @@ class Desktop:
     def frame(self, _message):
         caps = self.sample.get_caps().get_structure(0)
         width, height = caps.get_value("width"), caps.get_value("height")
+        if not width or not height or width < 1 or height < 1:
+            raise RuntimeError("Invalid GNOME screen frame.")
         data = self.sample.get_buffer()
         payload = data.extract_dup(0, data.get_size())
         if len(payload) < width * height * 4 or len(payload) % height:
@@ -577,7 +608,10 @@ class Desktop:
                 held.insert(0, (code, position))
         finally:
             for code, position in held:
-                self.key(code, 0, position)
+                try:
+                    self.key(code, 0, position)
+                except GLib.Error:
+                    pass
 
     def typable(self, message):
         return {"typable": self.keyboard.text(message["text"]) is not None}
@@ -624,9 +658,12 @@ def main():
     def emit(message, payload=b""):
         if payload:
             message["bytes"] = len(payload)
-        out.write(json.dumps(message).encode() + b"\n")
-        out.write(payload)
-        out.flush()
+        try:
+            out.write(json.dumps(message).encode() + b"\n")
+            out.write(payload)
+            out.flush()
+        except BrokenPipeError:
+            desktop.stop()
 
     desktop = Desktop(loop, emit)
 

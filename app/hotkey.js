@@ -146,14 +146,16 @@ class Hotkey {
       this.resume();
       return { error: "unsuitable" };
     }
-    const owner = await conflict(value, this.platform, this.run);
+    const list =
+      this.platform === "darwin" ? await systemShortcuts(this.run) : undefined;
+    const owner = await conflict(value, this.platform, this.run, list);
     this.pause();
     if (owner || !this.register(value)) {
       this.resume();
       return { error: "taken", owner };
     }
     this.current = value;
-    await this.macShortcut();
+    await this.macShortcut(list);
     this.lost = false;
     return { value };
   }

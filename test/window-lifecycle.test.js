@@ -1,6 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { setTimeout: delay } = require("node:timers/promises");
 const { Visibility, watchActiveWindow } = require("../app/visibility");
 
 function fakeWindow() {
@@ -111,7 +110,8 @@ test("Visibility.park ignores a destroyed window instead of throwing", () => {
   assert.doesNotThrow(() => visibility.restore());
 });
 
-test("watchActiveWindow polls unfocused live windows and stops safely on destroy or stop()", async () => {
+test("watchActiveWindow polls unfocused live windows and stops safely on destroy or stop()", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
   const win = fakeWindow();
   let reads = 0;
   const stop = watchActiveWindow(
@@ -121,22 +121,23 @@ test("watchActiveWindow polls unfocused live windows and stops safely on destroy
     },
     10,
   );
-  await delay(35);
-  assert.ok(reads >= 1);
+  t.mock.timers.tick(35);
+  assert.equal(reads, 3);
 
   win.setFocused(true);
   const whileFocused = reads;
-  await delay(30);
+  t.mock.timers.tick(30);
   assert.equal(reads, whileFocused);
 
   win.setFocused(false);
   win.destroy();
-  await delay(30);
+  t.mock.timers.tick(30);
   assert.equal(reads, whileFocused);
   stop();
 });
 
-test("watchActiveWindow cleanup stops polling immediately", async () => {
+test("watchActiveWindow cleanup stops polling immediately", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
   const win = fakeWindow();
   let reads = 0;
   const stop = watchActiveWindow(
@@ -147,6 +148,6 @@ test("watchActiveWindow cleanup stops polling immediately", async () => {
     10,
   );
   stop();
-  await delay(30);
+  t.mock.timers.tick(30);
   assert.equal(reads, 0);
 });

@@ -67,12 +67,11 @@ async function checkKey(id, model, key, request = fetch) {
   });
   response.body?.cancel().catch(() => {});
   const { status } = response;
-  // AI/ML API answers a bad key with more than 401, so only 2xx counts.
-  const strict = id === "aimlapi";
+  // Probes send a real chat request, and any non-2xx response must fail.
   if (
     status === 401 ||
     status === 403 ||
-    ((header || strict) && status === 400)
+    ((header || hasProbe) && status === 400)
   )
     throw new Refused(
       "{service} didn’t accept this key. Copy the whole key and try again.",
@@ -90,7 +89,7 @@ async function checkKey(id, model, key, request = fetch) {
     );
   if (status >= 500)
     throw new Refused("{service} isn’t answering. Try again soon.", values);
-  if (strict && !(status >= 200 && status < 300))
+  if (!(status >= 200 && status < 300))
     throw new Refused(
       "{service} couldn’t use this key with that model. Check the key, or choose another model.",
       values,

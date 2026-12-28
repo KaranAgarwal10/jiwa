@@ -27,14 +27,16 @@ function run(){
     return JSON.stringify({pid:pid,title:title,minimized:mini.value()});
   }
   if(req.box){
-    if(mini.value()){ mini.value=false; delay(0.15); }
     var b=req.box;
-    w.position=[b.x,b.y];
-    w.size=[b.width,b.height];
-    w.position=[b.x,b.y];
-    if(b.minimized)mini.value=true;
-    else w.actions.byName("AXRaise").perform();
-    delay(0.08);
+    if(!(mini.value() && b.minimized)){
+      if(mini.value()){ mini.value=false; delay(0.15); }
+      w.position=[b.x,b.y];
+      w.size=[b.width,b.height];
+      w.position=[b.x,b.y];
+      if(b.minimized)mini.value=true;
+      else w.actions.byName("AXRaise").perform();
+      delay(0.08);
+    }
   }
   var pos=w.position(),size=w.size();
   return JSON.stringify({pid:pid,title:title,rect:{x:pos[0],y:pos[1],width:size[0],height:size[1],minimized:mini.value()}});

@@ -202,7 +202,13 @@ class Portal {
     await Promise.race([ready, this.gone]);
     if (!current()) throw Error(failure || ENDED);
     this.contacted = true;
-    const { monitor } = await this.send("start", { token: this.token.load() });
+    let token = null;
+    try {
+      token = this.token.load();
+    } catch {
+      token = null;
+    }
+    const { monitor } = await this.send("start", { token }, 120000);
     if (!current()) throw Error(ENDED);
     this.bounds = monitor;
     this.rest();
@@ -224,7 +230,8 @@ class Portal {
   }
   send(op, values, timeout = 15000) {
     return new Promise((resolve, reject) => {
-      if (!this.child) return reject(Error(ENDED));
+      if (!this.child || this.child.stdin.destroyed)
+        return reject(Error(ENDED));
       const id = ++this.id;
       const timer = setTimeout(() => {
         if (!this.requests.delete(id)) return;
@@ -299,13 +306,19 @@ function gnome(options) {
         throw Error("Invalid pointer coordinates.");
       await portal.call("move", { x, y });
     },
-    click: ({ x, y }, button, count) =>
-      portal.call("click", {
+    async click({ x, y }, button, count) {
+      if (
+        (x !== undefined && !Number.isSafeInteger(x)) ||
+        (y !== undefined && !Number.isSafeInteger(y))
+      )
+        throw Error("Invalid pointer coordinates.");
+      return portal.call("click", {
         x,
         y,
         button: button === "right" ? "right" : "left",
         count,
-      }),
+      });
+    },
     async scroll(dy) {
       if (!dy) return;
       const steps = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100));

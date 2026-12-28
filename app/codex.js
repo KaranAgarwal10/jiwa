@@ -2,7 +2,7 @@ const { spawn } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const { createInterface } = require("node:readline");
 const { homedir, tmpdir } = require("node:os");
-const { join, dirname, delimiter } = require("node:path");
+const { join, dirname, delimiter, isAbsolute } = require("node:path");
 const { existsSync, realpathSync } = require("node:fs");
 const {
   tool,
@@ -23,6 +23,19 @@ function command() {
   // sign-in step fetches the package again.
   if (connectorReady()) return [connectorPath(), []];
   const win = process.platform === "win32";
+  const nodeName = win ? "node.exe" : "node";
+  const pathDirs = (process.env.PATH || "")
+    .split(delimiter)
+    .filter((dir) => dir && isAbsolute(dir));
+  const findNode = (near) => {
+    const localNode = near && join(near, nodeName);
+    if (localNode && existsSync(localNode)) return localNode;
+    for (const dir of pathDirs) {
+      const candidate = join(dir, nodeName);
+      if (existsSync(candidate)) return candidate;
+    }
+    return null;
+  };
   const home = homedir();
   const folders = [
     join(home, ".local", "bin"),
@@ -34,9 +47,9 @@ function command() {
           "/usr/local/bin",
           "/Applications/Codex.app/Contents/Resources",
         ]),
-    ...(process.env.PATH || "").split(delimiter),
+    ...pathDirs,
   ];
-  for (const dir of folders.filter(Boolean)) {
+  for (const dir of folders.filter((d) => d && isAbsolute(d))) {
     const file = join(dir, win ? "codex.exe" : "codex");
     if (existsSync(file)) {
       let real;
@@ -46,11 +59,16 @@ function command() {
         continue;
       }
       if (!real.endsWith(".js")) return [file, []];
-      const node = join(dirname(file), "node");
-      return [existsSync(node) ? node : "node", [real]];
+      const node = findNode(dirname(file));
+      if (!node) continue;
+      return [node, [real]];
     }
     const js = join(dir, "node_modules", "@openai", "codex", "bin", "codex.js");
-    if (win && existsSync(js)) return ["node.exe", [js]];
+    if (win && existsSync(js)) {
+      const node = findNode(dir);
+      if (!node) continue;
+      return [node, [js]];
+    }
   }
   throw Error(
     "Sign in with ChatGPT in Settings first. Opensky adds the Codex CLI for you.",
@@ -131,6 +149,7 @@ class Server {
           }),
         30000,
       );
+      timer.unref?.();
       this.pending.set(id, (msg) => {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -138,7 +157,13 @@ class Server {
           reject(Error(msg.error.message || "Codex request failed."));
         else resolve(msg.result);
       });
-      this.send({ id, method, params });
+      try {
+        this.send({ id, method, params });
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
   async account() {
@@ -238,6 +263,7 @@ class Subscription {
     if (!(await this.server.account()))
       throw Error("Sign in with ChatGPT in Jiwa Settings.");
     const { data } = await this.server.request("model/list");
+    if (!Array.isArray(data)) throw Error("Invalid ChatGPT model list.");
     const models = require("./providers").codexModels(data);
     if (this.closed) return;
     this.catalog?.(models);
@@ -305,12 +331,26 @@ class Subscription {
   }
   async ask(text, audio, pending) {
     if (this.closed) return;
+    if (!pending) {
+      this.generation++;
+      this.voiceTurn?.abort();
+      this.voiceTurn = null;
+      if (this.current) {
+        this.abort(this.current.id);
+        this.current = null;
+        this.cancel();
+      }
+    }
     const g = this.generation;
     const turnController =
       audio && this.localVoice
         ? (pending?.controller ?? new AbortController())
         : null;
-    if (turnController) this.voiceTurn = turnController;
+    if (turnController) {
+      if (this.voiceTurn && this.voiceTurn !== turnController)
+        this.voiceTurn.abort();
+      this.voiceTurn = turnController;
+    }
     if (!this.threadId) this.status("Connecting to ChatGPT…");
     await this.ready;
     if (this.closed || g !== this.generation) return;

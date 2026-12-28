@@ -35,7 +35,7 @@ async function openMicrophoneInput(deviceId, active) {
   } catch (error) {
     // A wake listener may be releasing the device. Some drivers also refuse
     // the processed stream. Retry once without optional constraints.
-    if (micIssue(error) !== "busy" && error.name !== "OverconstrainedError")
+    if (micIssue(error) !== "busy" && error?.name !== "OverconstrainedError")
       throw error;
     await new Promise((resolve) => setTimeout(resolve, 350));
     if (!active()) return null;
@@ -66,8 +66,14 @@ async function startMicPcm(context, stream, active, receive, failed) {
 }
 
 function micPower(data) {
+  const view = ArrayBuffer.isView(data) ? data : new Uint8Array(data);
+  const count = view.byteLength >> 1;
+  if (!count) return 0;
+  const samples = new DataView(view.buffer, view.byteOffset, count * 2);
   let energy = 0;
-  const samples = new Int16Array(data);
-  for (const sample of samples) energy += sample * sample;
-  return Math.sqrt(energy / samples.length) / 32768;
+  for (let i = 0; i < count; i++) {
+    const sample = samples.getInt16(i * 2, true);
+    energy += sample * sample;
+  }
+  return Math.sqrt(energy / count) / 32768;
 }

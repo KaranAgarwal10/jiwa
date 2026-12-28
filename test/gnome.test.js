@@ -94,12 +94,25 @@ test("recording on the secondary display never guesses a source", () => {
 });
 
 test("the portal confirms movement before allowing a click", (t) => {
-  const result = spawnSync(
+  const probe = spawnSync(
     process.platform === "win32" ? "python" : "python3",
+    ["-I", "-c", "import json, sys; print(json.dumps(sys.executable))"],
+    { encoding: "utf8", timeout: 10000 },
+  );
+  let python = null;
+  if (probe.status === 0) {
+    try {
+      python = JSON.parse(probe.stdout);
+    } catch {
+      python = null;
+    }
+  }
+  if (!python) return t.skip("Python 3 is unavailable");
+  const result = spawnSync(
+    python,
     ["-I", "-B", path.join(__dirname, "gnome-pointer.py")],
     { timeout: 10000 },
   );
-  if (result.error?.code === "ENOENT") return t.skip("Python 3 is unavailable");
   assert.equal(result.status, 0, String(result.stderr));
 });
 
@@ -450,11 +463,11 @@ assert portal.layout_keys("us")["A"] == (65, 30)
 assert "A" not in portal.layout_keys("ir") and "س" in portal.layout_keys("ir")
 `;
   const file = path.join(__dirname, "../app/gnome-portal.py");
-  const ready = spawnSync("/usr/bin/python3", [
+  const ready = spawnSync("python3", [
     "-c",
     'import gi; gi.require_version("Gst", "1.0"); gi.require_version("GstVideo", "1.0"); from gi.repository import GstVideo; import ctypes; ctypes.CDLL("libxkbcommon.so.0")',
   ]);
   if (ready.status !== 0) return t.skip("needs PyGObject and GStreamer");
-  const result = spawnSync("/usr/bin/python3", ["-c", code, file]);
+  const result = spawnSync("python3", ["-c", code, file]);
   assert.equal(result.status, 0, String(result.stderr));
 });

@@ -1,5 +1,5 @@
 const { execFile } = require("node:child_process");
-const { accessSync, constants, readFileSync } = require("node:fs");
+const { accessSync, constants, readFileSync, statSync } = require("node:fs");
 const path = require("node:path");
 const availabilityCache = new Map();
 const AVAILABILITY_TTL = 5000;
@@ -12,8 +12,9 @@ function available(file) {
   const ok = pathEnv.split(path.delimiter).some((dir) => {
     if (!dir) return false;
     try {
-      accessSync(path.join(dir, file), constants.X_OK);
-      return true;
+      const candidate = path.join(dir, file);
+      accessSync(candidate, constants.X_OK);
+      return statSync(candidate).isFile();
     } catch {
       return false;
     }

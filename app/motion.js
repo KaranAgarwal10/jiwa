@@ -7,7 +7,7 @@
 const minimumJerk = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
 
 function clampTo(bounds, p) {
-  if (!bounds) return p;
+  if (!bounds || bounds.width <= 0 || bounds.height <= 0) return p;
   return {
     x: Math.min(bounds.x + bounds.width - 1, Math.max(bounds.x, p.x)),
     y: Math.min(bounds.y + bounds.height - 1, Math.max(bounds.y, p.y)),
@@ -104,6 +104,7 @@ const settleBeforeClick = (random = Math.random) =>
 
 // Keep wheel detents intact. Some Windows applications drop fractional ticks.
 function wheelPath(dy) {
+  if (!dy) return [];
   const count = Math.min(16, Math.max(1, Math.floor(Math.abs(dy) / 120)));
   const result = [];
   let sent = 0;

@@ -22,6 +22,11 @@ if (checkBar) {
 }
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-window-test-"));
 app.setPath("userData", profile);
+process.on("exit", () => {
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 fs.writeFileSync(
   path.join(profile, "preferences.json"),
   JSON.stringify({

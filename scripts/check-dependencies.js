@@ -1,19 +1,34 @@
 // npm's automatic peer installation also pulls in Squirrel.Windows. We ship
 // NSIS, so .npmrc leaves peer installation to us. Check every other peer.
 const { spawnSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const path = require("node:path");
 const { checkProject } = require("./check-lockfile");
 
 checkProject();
 
 const args = ["ls", "--all", "--json"];
-const result = process.env.npm_execpath
-  ? spawnSync(process.execPath, [process.env.npm_execpath, ...args], {
+const bundledNpm = path.join(
+  path.dirname(process.execPath),
+  "node_modules",
+  "npm",
+  "bin",
+  "npm-cli.js",
+);
+const npmScript =
+  process.env.npm_execpath || (existsSync(bundledNpm) ? bundledNpm : null);
+const result = npmScript
+  ? spawnSync(process.execPath, [npmScript, ...args], {
       encoding: "utf8",
     })
-  : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, {
-      encoding: "utf8",
-      shell: process.platform === "win32",
-    });
+  : process.platform === "win32"
+    ? spawnSync(`npm.cmd ${args.join(" ")}`, {
+        encoding: "utf8",
+        shell: true,
+      })
+    : spawnSync("npm", args, {
+        encoding: "utf8",
+      });
 if (result.error) throw result.error;
 const stdout = (result.stdout || "").trim();
 if (!stdout)

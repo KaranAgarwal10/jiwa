@@ -6,6 +6,11 @@ const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-gallery-"));
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 app.setVersion(require("../package.json").version);
 app.getPreferredSystemLanguages = () => ["en-US"];
 for (const name of [
@@ -81,6 +86,7 @@ app
       );
     async function shot(name, page, code) {
       const win = find(page);
+      if (!win) throw Error("Window not found: " + page);
       await win.webContents.executeJavaScript(code + ";0", true);
       await wait(900);
       const png = await win.webContents.capturePage();

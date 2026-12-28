@@ -28,14 +28,19 @@ def identity(*parts):
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]
 
 def xproperty(win, name, kind):
-    prop = win.get_property(x.intern_atom(name, only_if_exists=True), kind, 0, 1)
-    return prop.value[0]
+    atom = x.intern_atom(name, only_if_exists=True)
+    if not atom:
+        return None
+    prop = win.get_property(atom, kind, 0, 1)
+    return prop.value[0] if prop and prop.value else None
 
 def focused():
     wid = xproperty(root, '_NET_ACTIVE_WINDOW', Xatom.WINDOW)
+    if not wid:
+        return None
     win = x.create_resource_object('window', wid)
     pid = xproperty(win, '_NET_WM_PID', Xatom.CARDINAL)
-    if pid <= 1 or pid == os.getppid() or any(name in s.casefold() for s in win.get_wm_class() or () for name in ('opensky', 'jiwa')):
+    if not pid or pid <= 1 or pid == os.getppid() or any(name in s.casefold() for s in win.get_wm_class() or () for name in ('opensky', 'jiwa')):
         return None
     focus = x.get_input_focus().focus
     for _ in range(8):
@@ -79,16 +84,19 @@ def active_window(pid):
     for app in children(REGISTRY):
         if not app[0].startswith(':'):
             continue
-        owner = bus.call_blocking('org.freedesktop.DBus', '/org/freedesktop/DBus',
-                                  'org.freedesktop.DBus', 'GetConnectionUnixProcessID',
-                                  's', (app[0],), timeout=0.15)
-        if owner != pid:
+        try:
+            owner = bus.call_blocking('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                                      'org.freedesktop.DBus', 'GetConnectionUnixProcessID',
+                                      's', (app[0],), timeout=0.15)
+            if owner != pid:
+                continue
+            if any(name in prop(app, 'Name').casefold() for name in ('opensky', 'jiwa')):
+                return None
+            for win in children(app):
+                if win[0] == app[0] and state(win) & ACTIVE and call(win, 'GetRole') in WINDOWS:
+                    windows.append(win)
+        except getattr(dbus, 'DBusException', ()):
             continue
-        if any(name in prop(app, 'Name').casefold() for name in ('opensky', 'jiwa')):
-            return None
-        for win in children(app):
-            if win[0] == app[0] and state(win) & ACTIVE and call(win, 'GetRole') in WINDOWS:
-                windows.append(win)
     return windows[0] if len(windows) == 1 else None
 
 def extents(obj):
@@ -158,10 +166,11 @@ def verify(win, frame, owner, target, press):
         return False
     role = call(obj, 'GetRole')
     if role == 43:
-        if prop(obj, 'NActions', ACTION) != 1:
-            return False
-        if call(obj, 'GetName', 'i', 0, interface=ACTION).casefold() not in ('click', 'press', 'activate'):
-            return False
+        if press:
+            if prop(obj, 'NActions', ACTION) != 1:
+                return False
+            if call(obj, 'GetName', 'i', 0, interface=ACTION).casefold() not in ('click', 'press', 'activate'):
+                return False
     elif press:
         return False
     if describe(obj, role, state(obj), frame, owner[0]) != target:
@@ -228,13 +237,15 @@ function createAdapter({
           "/usr/bin/python3",
           ["-I", "-B", "-c", helper],
           {
-            env: {
-              DISPLAY,
-              XAUTHORITY,
-              HOME,
-              DBUS_SESSION_BUS_ADDRESS,
-              XDG_RUNTIME_DIR,
-            },
+            env: Object.fromEntries(
+              Object.entries({
+                DISPLAY,
+                XAUTHORITY,
+                HOME,
+                DBUS_SESSION_BUS_ADDRESS,
+                XDG_RUNTIME_DIR,
+              }).filter(([, value]) => value !== undefined),
+            ),
             timeout: 1000,
             killSignal: "SIGKILL",
             maxBuffer: 256 * 1024,

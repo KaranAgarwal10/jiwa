@@ -76,7 +76,7 @@ function start(adapter) {
   try {
     sound = fs.readFileSync(soundPath, "utf8") !== "off";
   } catch {}
-  const hasLab = windows && fs.existsSync(labPython);
+  const hasLab = !app.isPackaged && windows && fs.existsSync(labPython);
   const writeAtomic = (filePath, value) => {
     const tmp = filePath + ".tmp";
     fs.writeFileSync(tmp, value);
@@ -251,14 +251,39 @@ function start(adapter) {
             adapter.state().active ||
             (!startLive && listener !== child) ||
             (startLive && !adapter.state().direct)
-          )
+          ) {
+            if (
+              startLive &&
+              wakeMode &&
+              !listener &&
+              !w.isDestroyed() &&
+              !adapter.state().voice &&
+              !adapter.state().active &&
+              !dictation &&
+              !openingPage &&
+              token === generation
+            )
+              enableWake(wakeMode === "live");
             return;
+          }
           await adapter.dispatch(
             startLive ? "voice" : "send",
             startLive ? "" : cmd,
           );
         } catch {
           notify("error", "Command interrupted");
+          if (
+            startLive &&
+            wakeMode &&
+            !listener &&
+            !w.isDestroyed() &&
+            !adapter.state().voice &&
+            !adapter.state().active &&
+            !dictation &&
+            !openingPage &&
+            token === generation
+          )
+            enableWake(wakeMode === "live");
         } finally {
           pending = false;
         }
@@ -315,7 +340,10 @@ function start(adapter) {
         stdio: ["pipe", "ignore", "ignore"],
       },
     ));
-    p.on("error", () => notify("error", "Speech unavailable"));
+    p.on("error", () => {
+      if (speaker === p) speaker = null;
+      notify("error", "Speech unavailable");
+    });
     p.on("exit", (code) => {
       if (speaker === p) {
         speaker = null;
@@ -367,7 +395,11 @@ function start(adapter) {
             wakeMode &&
             !listener &&
             !w.isDestroyed() &&
-            !adapter.state().voice
+            !adapter.state().voice &&
+            !adapter.state().active &&
+            !dictation &&
+            !openingPage &&
+            !pending
           )
             enableWake(wakeMode === "live");
         }, 900);
@@ -482,25 +514,31 @@ function start(adapter) {
       rl.close();
       dictation = null;
       p.kill();
-      if (prefix) {
-        if (text?.trim()) await web(prefix + text.trim().slice(0, 300));
-        else notify("error", "I missed the search. Say YouTube search again.");
-        if (
-          !w.isDestroyed() &&
-          !listener &&
-          !adapter.state().active &&
-          resumeToken === generation
-        )
-          enableWake(wakeMode === "live");
-        return;
+      try {
+        if (prefix) {
+          if (text?.trim()) await web(prefix + text.trim().slice(0, 300));
+          else
+            notify("error", "I missed the search. Say YouTube search again.");
+          if (
+            !w.isDestroyed() &&
+            !listener &&
+            !adapter.state().active &&
+            resumeToken === generation &&
+            wakeMode
+          )
+            enableWake(wakeMode === "live");
+          return;
+        }
+        if (text) w.webContents.send("jiwa:transcript", text.slice(0, 5000));
+        notify(
+          text ? "dictated" : "error",
+          text
+            ? "Voice draft ready • review and send"
+            : "No speech detected. Check your Windows microphone.",
+        );
+      } catch {
+        notify("error", "Voice dictation interrupted.");
       }
-      if (text) w.webContents.send("jiwa:transcript", text.slice(0, 5000));
-      notify(
-        text ? "dictated" : "error",
-        text
-          ? "Voice draft ready • review and send"
-          : "No speech detected. Check your Windows microphone.",
-      );
     }
     rl.on("line", (s) => {
       if (dictation !== p) return;
@@ -678,14 +716,25 @@ function start(adapter) {
     }
     if (op === "theme" && themes.includes(data)) {
       if (!w.isFocused()) return;
-      nativeTheme.themeSource = data;
-      writeAtomic(themePath, data);
+      const previousTheme = nativeTheme.themeSource;
+      try {
+        writeAtomic(themePath, data);
+        nativeTheme.themeSource = data;
+      } catch {
+        nativeTheme.themeSource = previousTheme;
+        return "Could not save theme preference.";
+      }
       return state();
     }
     if (op === "sound") {
       if (!w.isFocused()) return;
-      sound = data === true;
-      writeAtomic(soundPath, sound ? "on" : "off");
+      const next = data === true;
+      try {
+        writeAtomic(soundPath, next ? "on" : "off");
+        sound = next;
+      } catch {
+        return "Could not save sound preference.";
+      }
       if (sound) {
         chimed = 0;
         chime("on");
@@ -749,6 +798,7 @@ function start(adapter) {
       return;
     }
     if (listener) {
+      wakeMode = null;
       disableWake();
       notify("sync", "Wake listening paused");
     }
@@ -768,7 +818,7 @@ function start(adapter) {
       }
     }
     if (op === "demo") {
-      if (!w.isFocused()) return;
+      if (!w.isFocused() || !hasLab) return;
       demo();
       return;
     }
@@ -792,7 +842,13 @@ function start(adapter) {
     }
     w.minimize();
     await new Promise((r) => setTimeout(r, 360));
-    if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
+    if (
+      id === generation &&
+      !w.isDestroyed() &&
+      !adapter.state().active &&
+      !openingPage
+    )
+      await adapter.dispatch(op, text);
   });
   w.once("closed", () => {
     disableWake();

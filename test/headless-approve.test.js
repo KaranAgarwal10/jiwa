@@ -22,12 +22,12 @@ const steps = [
   { action: "type", text: "hello" },
 ];
 
-test("only a real terminal can approve", () => {
+test("only a real terminal can approve", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-tty-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   assert.equal(openTerminal(path.join(dir, "missing")), null);
   // A file or a pipe is not a terminal.
   assert.equal(openTerminal(os.devNull), null);
-  fs.rmSync(dir, { recursive: true });
 });
 
 test("no terminal rejects without asking", async () => {

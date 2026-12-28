@@ -7,6 +7,11 @@ const { setTimeout: wait } = require("node:timers/promises");
 const [parent, scenario] = process.argv.slice(-2);
 const dir = fs.mkdtempSync(path.join(parent, "wayland-"));
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 app.getPreferredSystemLanguages = () => ["en-US"];
 const prefs = path.join(dir, "preferences.json");
 const saved = JSON.stringify({

@@ -34,6 +34,7 @@ function pcm(data) {
     typeof data !== "string" ||
     !data.length ||
     data.length > 512000 ||
+    data.length % 4 !== 0 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(data)
   )
     return [];
@@ -98,10 +99,14 @@ function google(key, model, preferences) {
       },
     ],
     results: (calls, data, finished = false) => {
-      if (finished) for (const call of calls) call.scheduling = "SILENT";
-      else if (data)
-        calls.at(-1).parts = [{ inlineData: { mimeType: "image/jpeg", data } }];
-      return [{ toolResponse: { functionResponses: calls } }];
+      const responses = calls.map((call) => ({ ...call }));
+      if (finished)
+        for (const call of responses) call.scheduling = "SILENT";
+      else if (data && responses.length)
+        responses.at(-1).parts = [
+          { inlineData: { mimeType: "image/jpeg", data } },
+        ];
+      return [{ toolResponse: { functionResponses: responses } }];
     },
     read(e) {
       const content = e.serverContent;
@@ -125,7 +130,9 @@ function google(key, model, preferences) {
           return isPcm24k(inlineData?.mimeType) ? pcm(inlineData.data) : [];
         }),
         delta: content?.outputTranscription?.text,
-        calls: e.toolCall?.functionCalls,
+        calls: Array.isArray(e.toolCall?.functionCalls)
+          ? e.toolCall.functionCalls
+          : undefined,
         done:
           content?.turnComplete && content.interactionStatus !== "IN_PROGRESS",
         error: !!e.error,
@@ -216,15 +223,18 @@ function router(key, model, preferences) {
             return { error: true };
           if (e.response.status === "cancelled") return { interrupted: true };
           if (e.response.status !== "completed") return { error: true };
-          const calls = e.response.output?.filter(
-            (i) => i?.type === "function_call",
-          );
+          const calls = Array.isArray(e.response.output)
+            ? e.response.output.filter((i) => i?.type === "function_call")
+            : null;
           if (!calls?.length) return { done: true };
           return {
             calls: calls.map((c) => ({
               id: c.call_id,
               name: c.name,
-              args: c.status === "completed" ? parseArgs(c.arguments) : null,
+              args:
+                !c.status || c.status === "completed"
+                  ? parseArgs(c.arguments)
+                  : null,
             })),
           };
         }

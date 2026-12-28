@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -14,6 +14,11 @@ require("electron").dialog.showErrorBox = (title, text) => {
 };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-mic-test-"));
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 app.setPath("pictures", dir);
 fs.writeFileSync(path.join(dir, "jiwa-sound.txt"), "off");
 app.commandLine.appendSwitch("use-fake-device-for-media-stream");

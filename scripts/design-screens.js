@@ -6,11 +6,17 @@ const { app, BrowserWindow } = require("electron");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { file, read, screens } = require("./design");
 
 const args = process.argv.slice(2);
 const flag = args.indexOf("--boards");
-const boards = flag >= 0 ? path.resolve(args.splice(flag, 2)[1]) : "";
+let boards = "";
+if (flag >= 0) {
+  const value = args.splice(flag, 2)[1];
+  if (!value) throw Error("Pass a directory after --boards.");
+  boards = path.resolve(value);
+}
 const wanted = args.filter((arg) => !arg.startsWith("-"));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-design-"));
@@ -85,12 +91,12 @@ async function sheets(groups) {
       useContentSize: true,
       enableLargerThanScreen: true,
       show: false,
-      webPreferences: { offscreen: true },
+      webPreferences: { offscreen: true, sandbox: true },
     });
     const page = path.join(profile, "board.html");
     fs.writeFileSync(
       page,
-      `<meta charset="utf-8"><style>body{margin:0;background:#0c111b;color:#eef4ff;font:500 21px system-ui;padding:36px 40px}h1{font-size:36px;margin:0 0 28px;line-height:1.2}main{display:grid;grid-template-columns:repeat(${columns},1fr);gap:0 28px}figure{margin:0;height:${width * 0.9 + 64}px}img{width:100%;border-radius:12px;display:block}figcaption{padding-top:11px;color:#c3d1e8}</style><h1>${group}</h1><main>${items.map((item) => `<figure><img src="file://${file("screens", `${item.id}.jpg`)}"><figcaption>${item.title}</figcaption></figure>`).join("")}</main>`,
+      `<meta charset="utf-8"><style>body{margin:0;background:#0c111b;color:#eef4ff;font:500 21px system-ui;padding:36px 40px}h1{font-size:36px;margin:0 0 28px;line-height:1.2}main{display:grid;grid-template-columns:repeat(${columns},1fr);gap:0 28px}figure{margin:0;height:${width * 0.9 + 64}px}img{width:100%;border-radius:12px;display:block}figcaption{padding-top:11px;color:#c3d1e8}</style><h1>${group}</h1><main>${items.map((item) => `<figure><img src="${pathToFileURL(file("screens", `${item.id}.jpg`)).href}"><figcaption>${item.title}</figcaption></figure>`).join("")}</main>`,
     );
     await window.loadFile(page);
     await wait(900);
@@ -117,6 +123,8 @@ app.whenReady().then(async () => {
     console.error(error);
     code = 1;
   }
-  fs.rmSync(profile, { recursive: true, force: true });
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
   app.exit(code);
 });

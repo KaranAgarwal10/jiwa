@@ -8,6 +8,11 @@ const assert = require("node:assert/strict");
 const { Studio } = require("../app/studio");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-dashboard-test-"));
 app.setPath("userData", root);
+process.on("exit", () => {
+  try {
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 app.disableHardwareAcceleration();
 app
   .whenReady()
@@ -87,38 +92,46 @@ app
     if (process.argv.includes("--capture")) {
       await new Promise((resolve) => setTimeout(resolve, 350));
       fs.writeFileSync(
-        path.resolve(__dirname, "../../jiwa-tasks-preview.png"),
+        path.join(root, "jiwa-tasks-preview.png"),
         (await w.webContents.capturePage()).toPNG(),
       );
     }
-    await run(
-      "document.getElementById('phrase').value='Work mode'; document.getElementById('steps').value='open gmail and maps';document.getElementById('savePhrase').click()",
-    );
-    await check("!!document.querySelector('#savedPhrases button')");
-    await run("document.querySelector('#savedPhrases button').click()");
-    await run(
-      "document.getElementById('jobTopic').value='Mars';document.getElementById('jobAdd').click()",
-    );
-    await check("!!document.querySelector('#jobList [data-job]')");
-    await Promise.all([...studio.active.values()].map((job) => job.settled));
-    w.webContents.send("jiwa:event", {
-      kind: "sync",
-      studio: studio.snapshot(),
-      wake: "off",
-      provider: "local",
-    });
-    await check(
-      "document.querySelector('#jobList details')?.textContent.includes('<button>Untrusted</button>') && !document.querySelector('#jobList details button')",
-    );
-    await run("document.querySelector('#jobList button').click()");
-    await check("!!document.querySelector('#jobList input[type=email]')");
-    assert.deepEqual(actions, [{ op: "send", data: "run routine work mode" }]);
-    assert.ok(
-      fs.existsSync(path.join(root, studio.data.jobs[0].document.name)),
-    );
-    fs.unlinkSync(path.join(root, studio.data.jobs[0].document.name));
-    studio.close();
-    w.destroy();
+    try {
+      await run(
+        "document.getElementById('phrase').value='Work mode'; document.getElementById('steps').value='open gmail and maps';document.getElementById('savePhrase').click()",
+      );
+      await check("!!document.querySelector('#savedPhrases button')");
+      await run("document.querySelector('#savedPhrases button').click()");
+      await run(
+        "document.getElementById('jobTopic').value='Mars';document.getElementById('jobAdd').click()",
+      );
+      await check("!!document.querySelector('#jobList [data-job]')");
+      await Promise.all([...studio.active.values()].map((job) => job.settled));
+      w.webContents.send("jiwa:event", {
+        kind: "sync",
+        studio: studio.snapshot(),
+        wake: "off",
+        provider: "local",
+      });
+      await check(
+        "document.querySelector('#jobList details')?.textContent.includes('<button>Untrusted</button>') && !document.querySelector('#jobList details button')",
+      );
+      await run("document.querySelector('#jobList button').click()");
+      await check("!!document.querySelector('#jobList input[type=email]')");
+      assert.deepEqual(actions, [{ op: "send", data: "run routine work mode" }]);
+      assert.ok(
+        fs.existsSync(path.join(root, studio.data.jobs[0].document.name)),
+      );
+    } finally {
+      const report = studio.data.jobs[0]?.document?.name;
+      if (report) {
+        try {
+          fs.unlinkSync(path.join(root, report));
+        } catch {}
+      }
+      studio.close();
+      w.destroy();
+    }
     console.log("Dashboard, routine, research, report and email controls OK");
     app.exit(0);
   })

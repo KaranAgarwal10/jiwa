@@ -19,12 +19,19 @@ const folder = path.resolve(
     path.join(
       __dirname,
       "../vendor/whisper",
-      (process.platform === "win32" ? "win" : "mac") + "-" + process.arch,
+      (process.platform === "win32"
+        ? "win"
+        : process.platform === "darwin"
+          ? "mac"
+          : "linux") +
+        "-" +
+        process.arch,
     ),
 );
 
 async function main() {
-  const res = await fetch(sample.url);
+  const res = await fetch(sample.url, { signal: AbortSignal.timeout(30000) });
+  if (!res.ok) throw Error("Sample download returned " + res.status + ".");
   const data = Buffer.from(await res.arrayBuffer());
   assert.equal(createHash("sha256").update(data).digest("hex"), sample.sha256);
   const clip = "data:audio/wav;base64," + data.toString("base64");
@@ -50,7 +57,10 @@ async function main() {
       );
       const child = server.child;
       child.kill();
-      while (server.url) await delay(20);
+      for (let i = 0; server.url; i++) {
+        if (i >= 250) throw Error("Speech server did not clear after stop.");
+        await delay(20);
+      }
       assert.match(await transcribe(clip, fetch, signal, "en"), /ask not/i);
       assert.notEqual(server.child.pid, child.pid);
     } finally {
@@ -61,7 +71,7 @@ async function main() {
 
   // Simulate a crash. The parent gets no chance to clean up after itself.
   const parent = fork(__filename, [folder], {
-    env: { ...process.env, OPENSKY_WHISPER_PARENT: "1" },
+    env: { ...process.env, JIWA_WHISPER_PARENT: "1" },
   });
   const pid = await new Promise((resolve, reject) => {
     parent.once("message", resolve);
@@ -71,11 +81,11 @@ async function main() {
   for (let wait = 0; alive(pid); wait++) {
     if (wait > 100) {
       process.kill(pid);
-      throw Error("The speech server outlived Opensky.");
+      throw Error("The speech server outlived Jiwa.");
     }
     await delay(50);
   }
-  console.log("The server exits when Opensky is force quit");
+  console.log("The server exits when Jiwa is force quit");
 }
 function alive(pid) {
   try {
@@ -90,7 +100,7 @@ async function parent() {
   process.send(server.child.pid);
   setInterval(() => {}, 1000);
 }
-(process.env.OPENSKY_WHISPER_PARENT ? parent() : main()).catch((e) => {
+(process.env.JIWA_WHISPER_PARENT ? parent() : main()).catch((e) => {
   console.error(e);
   process.exit(1);
 });

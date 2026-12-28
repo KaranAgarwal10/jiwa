@@ -25,6 +25,8 @@ class BarBounds {
   }
 
   place(area, current, size = compact) {
+    if (!Number.isFinite(size?.width) || !Number.isFinite(size?.height))
+      size = compact;
     const within = (value, low, high) =>
       Math.min(high, Math.max(low, Math.ceil(value)));
     const maxWidth = Math.max(1, Math.min(area.width, 480));

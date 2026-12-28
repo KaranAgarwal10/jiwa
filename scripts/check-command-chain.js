@@ -9,6 +9,11 @@ const wait = require("node:timers/promises").setTimeout;
 const ffi = require("koffi");
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-chain-"));
 app.setPath("userData", folder);
+process.on("exit", () => {
+  try {
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 fs.writeFileSync(path.join(folder, "jiwa-sound.txt"), "off");
 fs.writeFileSync(
   path.join(folder, "preferences.json"),
@@ -70,7 +75,10 @@ async function mockWindow(name, title) {
   win.show();
   return win;
 }
-setTimeout(() => app.exit(2), 90000).unref();
+setTimeout(() => {
+  console.error("Command chain check timed out");
+  app.exit(2);
+}, 90000).unref();
 require("../app/main");
 (async () => {
   const hub = await until(() => find("jiwa.html"), "dashboard");

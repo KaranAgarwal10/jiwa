@@ -38,7 +38,8 @@ function whenDrawn(win, show) {
     clearTimeout(timer);
     win.off("ready-to-show", once);
     win.off("closed", cancel);
-    webContents.off("did-finish-load", loaded);
+    if (!webContents.isDestroyed?.())
+      webContents.off("did-finish-load", loaded);
   };
   function once() {
     cancel();
@@ -98,6 +99,7 @@ class Setup {
         preload: path.join(__dirname, "setup-preload.js"),
         sandbox: true,
         contextIsolation: true,
+        nodeIntegration: false,
       },
       ...options,
     });
@@ -250,10 +252,25 @@ class Setup {
     whenDrawn(helper, () => {
       if (!helper.isDestroyed()) helper.showInactive();
     });
+    helper.once("closed", () => {
+      if (this.helper !== helper) return;
+      clearInterval(this.watch);
+      this.watch = null;
+      this.helper = null;
+      if (this.active) {
+        this.window.show();
+        this.window.focus();
+      }
+    });
     if (this.active) this.window.hide();
     clearInterval(this.watch);
     this.watch = setInterval(() => {
-      const state = this.permissions();
+      let state;
+      try {
+        state = this.permissions();
+      } catch {
+        return;
+      }
       this.send("access", state);
       if ((kind === "ctl" ? state.input : state.screen) === "ready")
         this.granted(kind);
@@ -304,6 +321,11 @@ class Setup {
       ...(mac ? { type: "panel" } : {}),
     });
     const coach = this.coach;
+    coach.once("closed", () => {
+      if (this.coach !== coach) return;
+      this.coach = null;
+      if (this.active) this.returnToWindow();
+    });
     coach.setAlwaysOnTop(true, "floating");
     whenDrawn(coach, () => {
       if (coach.isDestroyed()) return;

@@ -21,7 +21,7 @@ const latin = {
     "bid",
     "book(?: (?:now|it|this|room|flight|ticket|table).*)?",
     "reserve",
-    "order(?: now)?$",
+    "order(?: now)?(?=$|\\s*[!$€£₹¥])",
     "(?:place|complete|submit|confirm) (?:your |my |the )?(?:order|booking|payment|purchase)",
     "pagar",
     "comprar",
@@ -108,7 +108,7 @@ const latin = {
     "approve",
     "grant",
     "install",
-    "sign(?: (?:now|here|document))?$",
+    "sign(?: (?:now|here|document))?(?=$|\\s*[&!])",
     "deploy",
     "merge",
     "i agree",
@@ -133,7 +133,7 @@ const patterns = Object.entries(latin).map(([kind, words]) => [
 ]);
 // These look expensive but only open a page or sort a list.
 const harmless =
-  /^(?:orders|order (?:by|history)|posts$|bookings$|payments?$|shared|move (?:up|down))/i;
+  /^(?:orders|order (?:history|by (?:date|name|price|title|size|type|status|time|rating|newest|oldest|relevance|amount))|posts|bookings|payments?|shared|move (?:up|down))$/i;
 function named(name) {
   if (!name || harmless.test(name)) return null;
   for (const [kind, pattern] of patterns)
@@ -143,7 +143,10 @@ function named(name) {
 
 // Matched against a Mac bundle ID or a Windows program name.
 const terminals =
-  /terminal|iterm|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby|rio\b|^(?:cmd|powershell|pwsh|conhost|wsl|bash|putty|mintty|openconsole)(?:\.exe)?$|vscode|^code(?: - insiders)?(?:\.exe)?$|cursor|todesktop|windsurf|vscodium|zed|jetbrains|idea64|pycharm|webstorm/i;
+  /terminal|iterm|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby|rio\b|^(?:cmd|powershell(?:_ise)?|pwsh|conhost|wsl|bash|git-bash|sh|zsh|fish|nu|wt|putty|mintty|openconsole)(?:\.exe)?$|vscode|^code(?: - insiders)?(?:\.exe)?$|cursor|todesktop|windsurf|vscodium|zed|jetbrains|idea64|pycharm|webstorm|rider|goland|clion/i;
+const shellApp =
+  /^(?:cmd|powershell(?:_ise)?|pwsh|terminal|windowsterminal|wt|conhost|wsl|bash|git-bash|sh|zsh|fish|nu|openconsole|iterm2?|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby|rio)(?:\.exe|\.app)?$/i;
+const isShellApp = (name) => typeof name === "string" && shellApp.test(name.trim());
 const messengers =
   /mobilesms|whatsapp|telegram|signal|slack|discord|teams|messenger|wechat|xinwechat|line\b|kakao|viber|skype|zoom|lark|feishu|dingtalk/i;
 const mail = /apple\.mail|outlook|thunderbird|spark|airmail|olk(?:\.exe)?$/i;
@@ -170,11 +173,12 @@ function key(step, app, platform) {
   if (/\+enter$/.test(chord)) return "send";
   if (/(?:^|\+)(?:delete|backspace)$/.test(chord)) {
     if (chord === "backspace") return null;
-    if (
-      chord === "delete" &&
-      (platform === "darwin" || (app && !files.test(app.id)))
-    )
-      return null;
+  if (
+    chord === "delete" &&
+    (platform === "darwin" ||
+      (app && !files.test(app.id) && !mail.test(app.id)))
+  )
+    return null;
     return "delete";
   }
   if (mail.test(app?.id) && chord === "primary+shift+d") return "send";
@@ -185,6 +189,9 @@ function key(step, app, platform) {
     /^(?:primary|ctrl)\+(?:shift\+)?v$/.test(chord)
   )
     return app ? "run" : "unknown";
+  if (/^(?:primary|ctrl)\+[wq]$/.test(chord)) return "unknown";
+  if (app && terminals.test(app.id) && /^ctrl\+[cdz]$/.test(chord))
+    return "run";
   return editing.test(chord) || commands.test(chord) ? null : "unknown";
 }
 
@@ -195,8 +202,14 @@ function cost(step, { item, app, platform = process.platform } = {}) {
   if (action === "record") found.push("record");
   if (action === "close_tab") found.push("unknown");
   if (declared.includes(step.effect)) found.push(step.effect);
+  if (action === "open" && isShellApp(step.text)) found.push("run");
   if (action === "click" || action === "double_click") {
-    if (named(step.target) === "send") found.push("send");
+    const targetKind = named(step.target);
+    if (
+      targetKind &&
+      !(targetKind === "delete" && calculators.test(app?.id || ""))
+    )
+      found.push(targetKind);
     let kind = named(item?.name);
     if (kind === "delete" && calculators.test(app?.id || "")) kind = null;
     if (kind) found.push(kind);
@@ -220,4 +233,4 @@ function needsHand(step, kind, item) {
     (step.action.includes("click") && !item)
   );
 }
-module.exports = { cost, effects, named, needsHand };
+module.exports = { cost, effects, named, needsHand, isShellApp };

@@ -25,11 +25,18 @@ const providers = new Set([
   "deepseek",
   "codex",
   "vercel",
+  "trustedrouter",
+  "aimlapi",
 ]);
 function payload(name, platform, version, provider) {
   if (!events.has(name)) return;
   const params = {
-    desktop_os: platform === "darwin" ? "macOS" : "Windows",
+    desktop_os:
+      platform === "darwin"
+        ? "macOS"
+        : platform === "linux"
+          ? "Linux"
+          : "Windows",
     desktop_version: version,
   };
   if (name === "voice_started" || name === "command_started")
@@ -170,14 +177,14 @@ function analytics({
   version,
   platform,
   save,
-  active,
+  active = () => false,
   open = createTransport,
 }) {
   let transport, timer;
   const send = (name, provider) => {
     if (!transport) return;
     const params = payload(name, platform, version, provider);
-    if (params) transport.send(name, params).catch(() => {});
+    if (params) return transport.send(name, params).catch(() => {});
   };
   function start(saved) {
     if (
@@ -222,7 +229,7 @@ function analytics({
     end() {
       clearInterval(timer);
       timer = null;
-      send("desktop_close");
+      return send("desktop_close");
     },
     close() {
       clearInterval(timer);

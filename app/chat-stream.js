@@ -48,7 +48,12 @@ async function* events(body, signal) {
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) throw Error("The model response was too large.");
-      let text = decoder.decode(value, { stream: true });
+      let text;
+      try {
+        text = decoder.decode(value, { stream: true });
+      } catch {
+        invalid();
+      }
       if (!text) continue;
       if (lastCR && text[0] === "\n") text = text.slice(1);
       lastCR = text.endsWith("\r");
@@ -107,12 +112,46 @@ async function readMessage(response, signal, onText, label = "the model") {
     signal?.throwIfAborted();
     let result;
     try {
-      result = await response.json();
-    } catch {
+      const length = Number(response.headers?.get?.("content-length"));
+      if (Number.isFinite(length) && length > maxBytes)
+        throw Error("The model response was too large.");
+      if (response.body?.getReader) {
+        const reader = response.body.getReader();
+        const cancel = () => reader.cancel().catch(() => {});
+        signal?.addEventListener("abort", cancel, { once: true });
+        try {
+          const chunks = [];
+          let total = 0;
+          while (true) {
+            signal?.throwIfAborted();
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > maxBytes)
+              throw Error("The model response was too large.");
+            chunks.push(value);
+          }
+          result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        } finally {
+          signal?.removeEventListener("abort", cancel);
+          cancel();
+          reader.releaseLock();
+        }
+      } else {
+        result = await response.json();
+      }
+    } catch (error) {
       signal?.throwIfAborted();
+      if (error?.message === "The model response was too large.") throw error;
       throw Error("Invalid response from " + label + ".");
     }
     signal?.throwIfAborted();
+    if (
+      result?.error != null ||
+      result?.type === "error" ||
+      (result?.choices != null && !Array.isArray(result.choices))
+    )
+      invalid();
     const choice = result?.choices?.[0];
     const message = choice?.message;
     if (!message) return message;
@@ -122,8 +161,6 @@ async function readMessage(response, signal, onText, label = "the model") {
     if (
       !Array.isArray(result.choices) ||
       result.choices.length !== 1 ||
-      result.error != null ||
-      result.type === "error" ||
       choice.error != null ||
       (choice.index !== undefined && choice.index !== 0) ||
       (choice.finish_reason !== undefined &&

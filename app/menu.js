@@ -5,7 +5,7 @@ menuBridge.items(({ platform, state, kind, items }) => {
   menu.replaceChildren(
     h(
       "header",
-      null,
+      { role: "presentation" },
       h("img", { src: "../assets/icon.svg", alt: "" }),
       h(
         "div",
@@ -16,7 +16,7 @@ menuBridge.items(({ platform, state, kind, items }) => {
     ),
     ...items.map((item) =>
       item.line
-        ? h("hr")
+        ? h("hr", { role: "separator" })
         : h(
             "button" + (item.fix ? ".fix" : ""),
             { role: "menuitem", onclick: () => menuBridge.choose(item.id) },
@@ -28,17 +28,27 @@ menuBridge.items(({ platform, state, kind, items }) => {
   menuBridge.size(menu.offsetHeight);
 });
 document.onkeydown = (event) => {
+  if (event.isComposing) return;
   const list = [...menu.querySelectorAll("button")];
   if (!list.length) return;
   const now = list.indexOf(document.activeElement);
   const { key } = event;
   let next;
-  if (key === "Escape") return menuBridge.choose("");
+  if (key === "Escape") {
+    event.preventDefault();
+    return menuBridge.choose("");
+  }
   if (key === "ArrowDown") next = (now + 1) % list.length;
   else if (key === "ArrowUp") next = now <= 0 ? list.length - 1 : now - 1;
   else if (key === "Home") next = 0;
   else if (key === "End") next = list.length - 1;
-  else if (key.length === 1 && key !== " ") {
+  else if (
+    key.length === 1 &&
+    key !== " " &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  ) {
     // Typing a letter goes to the next item that starts with it.
     const order = [...list.slice(now + 1), ...list.slice(0, now + 1)];
     const hit = order.find((b) =>

@@ -8,7 +8,9 @@ const { join, resolve } = require("node:path");
 const { ModelServer, program } = require("../app/on-device");
 
 async function main() {
-  const dir = resolve(process.argv[2] || "");
+  if (!process.argv[2])
+    throw Error("Usage: node scripts/check-llama.js <server-folder> [--model <model-folder>]");
+  const dir = resolve(process.argv[2]);
   const file = join(dir, program(process.platform));
   // Its stdin stays open, because it exits when that closes.
   const child = spawn(file, ["--version"], { timeout: 30000 });

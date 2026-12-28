@@ -17,4 +17,8 @@ const child = spawn(
     stdio: "inherit",
   },
 );
+child.on("error", (err) => {
+  console.error(err.message);
+  process.exitCode = 1;
+});
 child.on("exit", (code) => (process.exitCode = code ?? 1));

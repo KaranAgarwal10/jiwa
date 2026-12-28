@@ -198,7 +198,7 @@ test("Jiwa README uses the local animated demo and Jiwa release downloads", () =
   ])
     assert.ok(
       page.includes(
-        "https://github.com/AryaBandhu/jiwa/releases/latest/download/" +
+        "https://github.com/KaranAgarwal10/jiwa/releases/latest/download/" +
           download,
       ),
     );

@@ -1,10 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
+const { setImmediate: flush } = require("node:timers/promises");
 const { LabelPool } = require("../app/pointing");
 const { run, getEngine, resetEngine } = require("../app/label-worker");
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class FakeWorker extends EventEmitter {
   constructor() {
@@ -79,10 +78,13 @@ test("reuses one worker across sequential pointing requests", async () => {
   pool.close();
 });
 
-test("drops a late response after timeout without polluting the next request", async () => {
+test("drops a late response after timeout without polluting the next request", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const worker = new FakeWorker();
   const pool = poolWith(worker, { timeout: 20, idleMs: 10000 });
-  const first = await pool.read("frame-one");
+  const firstPromise = pool.read("frame-one");
+  t.mock.timers.tick(20);
+  const first = await firstPromise;
   assert.equal(first, null);
   assert.equal(worker.jobs.length, 1);
   const second = pool.read("frame-two");
@@ -93,7 +95,7 @@ test("drops a late response after timeout without polluting the next request", a
   second.then(() => {
     settled = true;
   });
-  await wait(0);
+  await flush();
   assert.equal(settled, false);
   worker.emit("message", { id: 2, words: [{ text: "Fresh" }] });
   assert.deepEqual(await second, {
@@ -152,7 +154,8 @@ test("clears pending requests and rebuilds the worker after a crash or exit", as
   }
 });
 
-test("terminates an idle worker and creates a new one for later work", async () => {
+test("terminates an idle worker and creates a new one for later work", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const workers = [];
   const pool = new LabelPool({
     decode,
@@ -167,7 +170,7 @@ test("terminates an idle worker and creates a new one for later work", async () 
   workers[0].emit("message", { id: 1, words: [] });
   assert.deepEqual(await first, { words: [], width: 100, height: 100 });
   assert.equal(workers[0].terminated, false);
-  await wait(60);
+  t.mock.timers.tick(20);
   assert.equal(workers[0].terminated, true);
   const second = pool.read("frame-two");
   assert.equal(workers.length, 2);
@@ -190,7 +193,8 @@ test("rejects frames larger than 4 megapixels without creating a worker", async 
   pool.close();
 });
 
-test("serves the next live read on a new worker after one stalls, without unblocking the old worker", async () => {
+test("serves the next live read on a new worker after one stalls, without unblocking the old worker", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const how of ["timeout", "abort"]) {
     const workers = [];
     const pool = new LabelPool({
@@ -214,7 +218,7 @@ test("serves the next live read on a new worker after one stalls, without unbloc
       [1],
     );
     if (how === "abort") controller.abort();
-    else await wait(60);
+    else t.mock.timers.tick(30);
     assert.equal(await stalled, null);
     assert.equal(workers[0].terminated, true);
     // The next live read starts a fresh worker; the stalled one is never
@@ -236,7 +240,8 @@ test("serves the next live read on a new worker after one stalls, without unbloc
   }
 });
 
-test("drops queued requests on abort or timeout without ever posting them", async () => {
+test("drops queued requests on abort or timeout without ever posting them", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const worker = new FakeWorker();
   const pool = poolWith(worker, { timeout: 50, idleMs: 10000 });
   const controller = new AbortController();
@@ -258,7 +263,7 @@ test("drops queued requests on abort or timeout without ever posting them", asyn
     [1, 3],
   );
   // The last request times out while running; the worker is replaced.
-  await wait(80);
+  t.mock.timers.tick(50);
   assert.equal(await queued, null);
   assert.equal(worker.terminated, true);
   const next = pool.read("frame-four");

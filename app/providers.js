@@ -47,14 +47,17 @@ const variables = {
 // environment inherited by helpers, browsers and other apps we start.
 function takeProviderEnvironment(env) {
   const settings = Object.create(null);
-  const names = new Set(Object.values(variables));
-  for (const name of [...names, "OPENSKY_CUSTOM_BASE_URL", "OPENSKY_MODEL"]) {
-    if (env[name] !== undefined) settings[name] = env[name];
-  }
+  const keyNames = new Set(Object.values(variables));
+  const tracked = new Set([
+    ...keyNames,
+    "OPENSKY_CUSTOM_BASE_URL",
+    "OPENSKY_MODEL",
+  ]);
   // Windows names are case-insensitive. A spread copy of process.env isn't.
   for (const name of Object.keys(env)) {
-    if (names.has(name.toUpperCase()) || /_API_KEY$/i.test(name))
-      delete env[name];
+    const upper = name.toUpperCase();
+    if (tracked.has(upper) && env[name] !== undefined) settings[upper] = env[name];
+    if (tracked.has(upper) || /_API_KEY$/i.test(name)) delete env[name];
   }
   return settings;
 }
@@ -159,7 +162,8 @@ function validModel(id, model) {
   return /^[~a-zA-Z0-9._:/-]{1,160}$/.test(model);
 }
 function saveConfig(config, prefs, storage, env = process.env) {
-  const { provider: id, model, key, remove } = prefs;
+  const { provider: id, model, remove } = prefs;
+  const key = typeof prefs.key === "string" ? prefs.key.trim() : prefs.key;
   if (!Object.hasOwn(defaults, id)) throw Error("Unknown connection.");
   if (!validModel(id, model)) throw Error("Choose a model first.");
   if (id === "ollama" && !localModel(model))
@@ -191,7 +195,10 @@ function saveConfig(config, prefs, storage, env = process.env) {
           : ""
         : config.speed,
     language: languageCode(prefs.language ?? config.language),
-    preferences: prefs.preferences.slice(0, 3000),
+    preferences: (typeof prefs.preferences === "string"
+      ? prefs.preferences
+      : ""
+    ).slice(0, 3000),
     onboarded: true,
     autoListen: !!prefs.autoListen,
   };
@@ -262,14 +269,22 @@ function saveConfig(config, prefs, storage, env = process.env) {
   return next;
 }
 function codexModels(data) {
+  if (!Array.isArray(data)) return [];
   return data
-    .filter((m) => m.inputModalities?.includes("image") && !m.hidden)
+    .filter(
+      (m) =>
+        m &&
+        typeof m.model === "string" &&
+        m.model &&
+        hasCapability(m.inputModalities, "image") &&
+        !m.hidden,
+    )
     .map((m) => ({
       id: m.model,
       audio: m.inputModalities.includes("audio"),
       preferred: !!m.isDefault,
-      tiers: (m.serviceTiers || [])
-        .filter((t) => ["priority", "ultrafast"].includes(t.id))
+      tiers: (Array.isArray(m.serviceTiers) ? m.serviceTiers : [])
+        .filter((t) => ["priority", "ultrafast"].includes(t?.id))
         .map((t) => ({ id: t.id, name: t.name })),
     }))
     .sort(

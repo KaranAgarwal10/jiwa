@@ -1,5 +1,5 @@
 const { WhisperGateway } = require("./vercel");
-const { events } = require("./chat-stream");
+const { events, IncompleteResponseError } = require("./chat-stream");
 const { tool } = require("./commands");
 
 // OpenAI's current models only call tools through the Responses API. The rest
@@ -47,12 +47,25 @@ async function readResponse(response, signal, onText) {
     const output = event.response?.output;
     if (event.response?.status !== "completed" || !Array.isArray(output)) break;
     const calls = output.filter((item) => item?.type === "function_call");
-    if (calls.some((call) => call.status && call.status !== "completed")) break;
+    if (
+      calls.some(
+        (call) =>
+          (call.status && call.status !== "completed") ||
+          typeof call.call_id !== "string" ||
+          !call.call_id ||
+          typeof call.name !== "string" ||
+          !call.name ||
+          typeof call.arguments !== "string",
+      )
+    )
+      break;
     const parts = output
       .filter((item) => item?.type === "message")
       .flatMap((item) => (Array.isArray(item.content) ? item.content : []));
     const content = parts
-      .filter((part) => part?.type === "output_text")
+      .filter(
+        (part) => part?.type === "output_text" && typeof part.text === "string",
+      )
       .map((part) => part.text)
       .join("");
     const refusal = parts.find((part) => part?.type === "refusal")?.refusal;
@@ -72,7 +85,7 @@ async function readResponse(response, signal, onText) {
     };
   }
   // The stream ended early. Never act on part of a reply.
-  throw Error("The model sent an invalid response.");
+  throw new IncompleteResponseError("The model response ended early.");
 }
 
 class OpenAI extends WhisperGateway {
@@ -86,7 +99,7 @@ class OpenAI extends WhisperGateway {
       // Ask OpenAI not to keep the screenshots and replies.
       store: false,
       reasoning: { effort: "low" },
-      parallel_tool_calls: false,
+      ...(dialogue ? {} : { parallel_tool_calls: false }),
       instructions: messages.find(({ role }) => role === "system")?.content,
       input: input(messages),
       tools: dialogue

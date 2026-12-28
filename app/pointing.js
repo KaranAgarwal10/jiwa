@@ -17,10 +17,8 @@ function matchLabel(words, target, width, height) {
   if (names[1].length < 2 || /[^\x00-\x7f]/.test(target)) return null;
   const matches = [];
   let line = [];
-  for (const word of words) {
-    const text = clean(word.text);
-    if (text) line.push({ ...word, text });
-    if (!(word.flags & 2)) continue;
+  const flush = () => {
+    if (!line.length) return;
     if (
       line.length > 1 &&
       line[0].confidence < 0.65 &&
@@ -44,7 +42,14 @@ function matchLabel(words, target, width, height) {
       if (x >= 0 && x <= 1000 && y >= 0 && y <= 1000) matches.push({ x, y });
     }
     line = [];
+  };
+  for (const word of words) {
+    const text = clean(word.text);
+    if (text) line.push({ ...word, text });
+    if (!(word.flags & 2)) continue;
+    flush();
   }
+  flush();
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -141,7 +146,7 @@ class LabelPool {
     const worker = this.worker;
     this.worker = null;
     this.active = null;
-    if (worker && terminate) worker.terminate();
+    if (worker && terminate) worker.terminate().catch(() => {});
   }
 
   // Hand at most one queued request to the worker.
@@ -229,7 +234,7 @@ class LabelPool {
     this.worker = null;
     this.active = null;
     for (const id of [...this.pending.keys()]) this.finish(id, null);
-    worker?.terminate();
+    worker?.terminate().catch(() => {});
   }
 }
 

@@ -82,13 +82,13 @@ test("the model reads a short numbered list, front first", () => {
 
 test("the list is read once at a time and a slow read uses the last one", async () => {
   let reads = 0;
-  let slow = false;
+  let slow = null;
   const desktop = new Desktop({
     platform: "win32",
     backend: {
       list: async () => {
         reads++;
-        if (slow) await new Promise((r) => setTimeout(r, 200));
+        if (slow) await slow.promise;
         return [win("notepad.exe", "Untitled\u200e - Notepad")];
       },
       focus: async () => true,
@@ -99,9 +99,11 @@ test("the list is read once at a time and a slow read uses the last one", async 
   assert.equal(a, b);
   // Invisible marks are removed from titles.
   assert.equal(a[0].title, "Untitled - Notepad");
-  slow = true;
+  slow = Promise.withResolvers();
   const quick = await desktop.list({ fresh: true, timeout: 10 });
   assert.equal(quick, a);
+  slow.resolve();
+  await desktop.pending;
   assert.equal(await desktop.focus(a[0]), true);
   assert.equal(await desktop.focus(null), false);
 });

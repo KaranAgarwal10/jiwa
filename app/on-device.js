@@ -124,6 +124,7 @@ class OnDevice {
     if (this.job || this.complete()) return;
     const controller = (this.controller = new AbortController());
     this.phase = "getting";
+    this.done = this.have();
     let last = 0;
     this.job = (async () => {
       let before = 0;
@@ -150,7 +151,7 @@ class OnDevice {
         () => "ready",
         (error) => {
           this.done = this.have();
-          return error.kind === "cancelled" ? "idle" : error.kind || "failed";
+          return error?.kind === "cancelled" ? "idle" : error?.kind || "failed";
         },
       )
       .then((phase) => {
@@ -169,8 +170,8 @@ class OnDevice {
       throw Error("The local model is still downloading. Try again soon.");
     if (!this.complete())
       throw Error("The local model isn’t here yet. Download it in Settings.");
-    return this.server.start().catch(() => {
-      throw Error("The local model couldn’t start.");
+    return this.server.start().catch((cause) => {
+      throw Error("The local model couldn’t start.", { cause });
     });
   }
   close() {

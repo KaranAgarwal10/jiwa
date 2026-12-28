@@ -98,6 +98,19 @@ function resetEngine() {
   } catch {}
 }
 
+function toTightRgba(data, swapRB) {
+  const out = new Uint8Array(data.byteLength);
+  out.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  if (swapRB) {
+    for (let k = 0; k + 3 < out.length; k += 4) {
+      const b = out[k];
+      out[k] = out[k + 2];
+      out[k + 2] = b;
+    }
+  }
+  return out;
+}
+
 // Run one OCR job against a reused engine. The loaded model survives across
 // jobs; the image and its OCR results are released as soon as the boxes have
 // been read. The engine getter is injectable so tests can use a fake engine.
@@ -110,9 +123,21 @@ async function run(job, get = getEngine) {
   }
   let words = [];
   try {
-    if (!job.raw) mask(job);
+    let data;
+    if (job.raw) {
+      // Electron's nativeImage bitmap is BGRA; tesseract-wasm expects RGBA
+      // inside a tightly-sized ArrayBuffer (it ignores byteOffset/byteLength).
+      data = toTightRgba(job.data, true);
+    } else {
+      mask(job);
+      data =
+        job.data.byteOffset === 0 &&
+        job.data.byteLength === job.data.buffer.byteLength
+          ? job.data
+          : toTightRgba(job.data, false);
+    }
     instance.loadImage({
-      data: job.data,
+      data,
       width: job.width,
       height: job.height,
     });

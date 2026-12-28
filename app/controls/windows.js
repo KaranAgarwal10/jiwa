@@ -664,11 +664,14 @@ function createAdapter(start = process.platform === "win32" && spawn, reader) {
 // Start compilation on a partial utterance, without inspecting any window.
 // Keep the reader warm for consecutive tabs. It never issues input itself.
 function tabReader(start = spawn) {
-  let child, pending, timer;
+  let child, reader, pending, timer;
   function stop() {
     clearTimeout(timer);
     const running = child;
+    const lines = reader;
     child = null;
+    reader = null;
+    lines?.close();
     running?.kill();
     pending?.(null);
   }
@@ -681,7 +684,7 @@ function tabReader(start = spawn) {
       };
       running.on("error", failed).on("exit", failed);
       running.stdin.on("error", failed);
-      require("node:readline")
+      reader = require("node:readline")
         .createInterface({ input: running.stdout })
         .on("line", (line) => {
           if (running !== child) return;
@@ -699,13 +702,23 @@ function tabReader(start = spawn) {
     if (signal?.aborted || pending) return Promise.resolve(null);
     prepare();
     return new Promise((resolve) => {
+      let settled = false;
       const timeout = setTimeout(stop, limit);
-      signal?.addEventListener("abort", stop, { once: true });
+      const abort = () => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener("abort", abort);
+        resolve(null);
+      };
+      signal?.addEventListener("abort", abort, { once: true });
       pending = (value) => {
         clearTimeout(timeout);
-        signal?.removeEventListener("abort", stop);
+        signal?.removeEventListener("abort", abort);
         pending = null;
-        resolve(value);
+        if (!settled) {
+          settled = true;
+          resolve(value);
+        }
       };
       child.stdin.write(JSON.stringify(request) + "\n");
     });

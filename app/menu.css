@@ -52,6 +52,7 @@
 #menu button:hover,
 #menu button:focus-visible {
   background: var(--color-accent);
+  color: var(--color-text);
   outline: 0;
 }
 #menu button span {
@@ -71,6 +72,16 @@
 #menu .fix:hover,
 #menu .fix:focus-visible {
   color: var(--color-text);
+}
+@media (prefers-color-scheme: light) {
+  #menu button:hover,
+  #menu button:focus-visible,
+  #menu button:hover span,
+  #menu button:focus-visible span,
+  #menu .fix:hover,
+  #menu .fix:focus-visible {
+    color: var(--color-on-light);
+  }
 }
 #menu hr {
   background: var(--color-line);

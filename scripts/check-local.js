@@ -99,6 +99,8 @@ async function play(client, clip, ms, start, onTick) {
 function memory() {
   const pid = process.env.OPENSKY_TEST_PID;
   if (!pid) return () => {};
+  if (process.platform !== "darwin" && process.platform !== "linux")
+    throw Error("RSS sampling via /bin/ps requires macOS or Linux.");
   if (!/^[1-9]\d*$/.test(pid)) throw Error("Pass the local server process ID.");
   const read = () =>
     Number(

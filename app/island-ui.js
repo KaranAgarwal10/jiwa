@@ -5,6 +5,7 @@ const island = $("island");
 const label = $("label");
 const wave = new Wave($("wave"));
 let shown = false;
+let viewSeq = 0;
 let sizes = {};
 // What shows before × for each tone, and how wide it is.
 const marks = { listen: "wave", reply: "wave", work: "dots", done: "check" };
@@ -28,6 +29,7 @@ function leftWidth(text, tall) {
 }
 window.jiwaIsland.onView((view) => {
   if (!view) {
+    viewSeq++;
     shown = false;
     island.className = "closed";
     delete island.dataset.mark;
@@ -62,10 +64,11 @@ window.jiwaIsland.onView((view) => {
   }
   // Start from the notch's own size so the island visibly grows out of it.
   shown = true;
+  const seq = ++viewSeq;
   island.className = "closed " + view.tone;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      if (shown) island.className = looks;
+      if (shown && seq === viewSeq) island.className = looks;
     }),
   );
 });

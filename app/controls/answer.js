@@ -41,17 +41,22 @@ class Answer {
   audio(bytes) {
     if (this.controller.signal.aborted) return;
     const data = Buffer.from(bytes);
+    const end = data.length - (data.length % 2);
+    if (!end) return;
+    let power = 0;
+    for (let i = 0; i < end; i += 2) power += data.readInt16LE(i) ** 2;
+    const mean = power / (end / 2);
+    const db = 10 * Math.log10(mean / 2 ** 30 + 1e-9);
+    this.level?.(Math.max(0, Math.min(1, (db + 50) / 35)));
     if (this.quiet < 8) {
-      let peak = 0;
-      for (let i = 0; i + 1 < data.length; i += 2)
-        peak += data.readInt16LE(i) ** 2;
-      this.quiet = peak / (data.length / 2) < 380 ** 2 ? this.quiet + 1 : 0;
+      this.quiet = mean < 380 ** 2 ? this.quiet + 1 : 0;
       return;
     }
     this.speech.push(data);
   }
   close() {
     this.controller.abort();
+    this.level?.(0);
     this.speech.reset();
   }
 }

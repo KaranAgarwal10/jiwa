@@ -5,10 +5,18 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 if ($Speak) {
     $speaker = [System.Speech.Synthesis.SpeechSynthesizer]::new()
-    try { $speaker.Speak([Console]::ReadLine()) } finally { $speaker.Dispose() }
+    try {
+        $text = [Console]::In.ReadToEnd()
+        if (-not [string]::IsNullOrWhiteSpace($text)) { $speaker.Speak($text) }
+    } finally { $speaker.Dispose() }
     exit
 }
-$engine = [System.Speech.Recognition.SpeechRecognitionEngine]::new([Globalization.CultureInfo]::GetCultureInfo('en-US'))
+$culture = [Globalization.CultureInfo]::GetCultureInfo('en-US')
+$installed = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()
+if ($installed -and -not ($installed | Where-Object { $_.Culture.Name -eq $culture.Name })) {
+    $culture = $installed[0].Culture
+}
+$engine = [System.Speech.Recognition.SpeechRecognitionEngine]::new($culture)
 try {
     $engine.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
     $engine.SetInputToDefaultAudioDevice()

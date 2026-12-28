@@ -2,7 +2,9 @@
 const { wake } = require("./wake.json");
 const names = [...new Set(wake.map((w) => w.split(" ").slice(1).join(" ")))];
 const prefix = new RegExp(
-  "^(?:(?:hey|hi|hello|okay|ok) )?(?:" + names.join("|") + ")[ ,]+",
+  "^(?:(?:hey|hi|hello|okay|ok)[ ,]+)?(?:open\\s*sky|" +
+    names.join("|") +
+    ")[ ,]+",
   "i",
 );
 function translateCommand(s, platform = process.platform) {
@@ -61,7 +63,12 @@ function search(s, previous) {
     .replace(/^you tube\b/i, "youtube");
   text = text.replace(/^(?:usmein|usme|ab) (youtube|google) /i, "$1 ");
   if (/^google chrome\b/i.test(text)) return;
-  if (/^search (youtube|google)$/i.test(text)) return "query";
+  if (
+    /^(?:search (?:youtube|google)(?: (?:par|pe|mein|me|for))?|(?:youtube|google) (?:par|pe|mein|me|for))$/i.test(
+      text,
+    )
+  )
+    return "query";
   const home =
     /^(?:open |launch )?(youtube|google)(?: (?:ko )?(?:kholo|khol do|open karo|open kar do|खोलो))?[.!?]?$/i.exec(
       text,
@@ -77,11 +84,12 @@ function search(s, previous) {
     if (follow) text = previous + " " + (follow[1] || follow[2]);
   }
   const match =
-    /^(?:search )?(youtube|google)(?: par| pe| mein| me| for)? (.+)$/i.exec(
+    /^(?:search )?(youtube|google)(?: (?:par|pe|mein|me|for))? (.+)$/i.exec(
       text,
     );
   if (!match) return;
-  if (/^(?:search|search karo|search kar do)$/i.test(match[2])) return "query";
+  if (/^(?:par|pe|mein|me|for|search|search karo|search kar do)$/i.test(match[2]))
+    return "query";
   const query = match[2]
     // "YouTube kholo aur lofi music search karo": opening the site is not
     // part of what to search for.

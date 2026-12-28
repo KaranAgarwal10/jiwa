@@ -184,6 +184,7 @@ async function closeTabs(
   }
   let view = await read();
   const window = view.window;
+  if (!window) throw Error("Could not identify the browser window.");
   const plan = targets(view.tabs, step.text);
   let done = 0;
   for (const tab of plan) {
@@ -200,6 +201,11 @@ async function closeTabs(
         throw Error("Browser tabs changed. Stopped.");
       const header = !item.close;
       const point = item.close || item.header;
+      if (header && selected && attempt < 9) {
+        await wait(65);
+        view = await read();
+        continue;
+      }
       if (!point || (header && (selected || item.selected)))
         throw Error("This tab has no visible close button.");
       await move(point);

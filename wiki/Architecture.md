@@ -34,7 +34,7 @@ jiwa/
 ├── docs/                  # End-user desktop guide (guide.md)
 ├── media/                 # Screenshots, social card & animated demo GIF
 ├── packaging/             # macOS entitlements (entitlements.mac.plist)
-├── releases/              # Versioned release notes (v0.6.0.md – v0.9.4.md)
+├── releases/              # Versioned release notes (v0.6.0.md – v0.9.5.md)
 ├── scripts/               # Dev launcher, integration checks, packaging & verification
 ├── test/                  # Node built-in test runner suite (node --test)
 ├── wiki/                  # Source Markdown for this GitHub Wiki
@@ -68,14 +68,14 @@ jiwa/
 - `app/windows-apps.js` — Safe Windows app launcher (known paths, Store apps via `GetPackagesByPackageFamily`, `shell:AppsFolder` index with strict symlink/executable checks, no arbitrary `PATH` execution).
 
 ### 4. Persistence, Memory & Background Tasks
-- `app/settings.js` — Atomic writes (`wx`, `0o600` temp file + `renameSync`) for `preferences.json`.
+- `app/main.js` (`writeAtomic`) — Atomic writes (`wx`, `0o600` temp file + `renameSync`) for `preferences.json` and the GNOME Wayland session token; `app/settings.js` is the floating-bar settings renderer UI.
 - `app/context-memory.js` — In-memory 16-entry / 30-min conversation history with optional 7-day OS-encrypted persistence (`jiwa-history.enc`).
 - `app/task-files.js` — Screenshot saving (`Pictures/Jiwa` by default), regular-file identity checks (`dev`/`ino`/`size`/`mtime`/`ctime`), and verified Windows `#32770` browser Open dialog attachment.
 - `app/research.js` — Concurrent background Wikipedia/Wikidata research (max 3), HTML report/slide export, and unsent `.eml` draft generation.
 - `app/analytics.js` — Opt-in GA4 telemetry isolated in an in-memory `https://jiwa.invalid/` sandboxed Electron session.
 
 ### 5. Packaging & Verification
-`electron-builder` packages only `app/**` and `assets/**` (plus `LICENSE` as `extraResources`). After packing, `scripts/verify-package.js` calls `scripts/verify-sources.js` to compare `app.asar` byte-for-byte against source files in both directions, ensuring:
+`electron-builder` packages only `app/**` and `assets/**` (excluding `!app/lab.py` and unused Tesseract data; `LICENSE` is bundled on platforms/configs that include it). After packing, `scripts/verify-package.js` calls `scripts/verify-sources.js` to compare `app.asar` byte-for-byte against source files in both directions, ensuring:
 - No private files (`.env`, `.npmrc`, `.git`, keys, certs, `preferences.json`) leak into the package or `extraResources`.
 - No build tools leak into the shipped app.
 - Platform-specific unpacked helpers are present (`wake.json`, `wake.ps1`, `dictate.ps1`, `speak.ps1` on Windows; `gnome-portal.py` on Linux).
@@ -85,6 +85,6 @@ jiwa/
 
 Defined in [`.github/workflows/release.yml`](https://github.com/KaranAgarwal10/jiwa/blob/main/.github/workflows/release.yml):
 1. Pushing a tag matching `v*` (or running `workflow_dispatch`) validates that the tag matches `package.json` `version` and creates a draft GitHub release using `releases/<tag>.md`.
-2. **Windows job** (`windows-latest`, Node 24): runs `node scripts/check-lockfile.js`, `npm ci --ignore-scripts`, `npx electron-builder --win --x64 --publish never`, `node scripts/verify-update.js win32 x64`, and uploads installer, portable ZIP, blockmap, and `latest.yml`.
-3. **macOS job** (`macos-15-intel`, Node 24): verifies lockfile, installs `@koromix/koffi-darwin-arm64` pinned from `package-lock.json`, builds ad-hoc signed `dmg`/`zip` for `arm64`, verifies update metadata, and uploads artifacts + `latest-mac.yml`.
-4. **Publish job** (`ubuntu-latest`): checks that all 10 expected release assets are uploaded and non-empty before flipping the release from draft to published latest.
+2. **Windows job** (`windows-latest`, Node 24, 45 min timeout): runs `node scripts/check-lockfile.js`, `npm ci --ignore-scripts`, `node scripts/check-dependencies.js`, `npm test`, `npx electron-builder --win --x64 --publish never`, `node scripts/verify-update.js win32 x64`, and uploads installer, portable ZIP, blockmap, and `latest.yml`.
+3. **macOS job** (`macos-15-intel`, Node 24, 45 min timeout): runs `node scripts/check-lockfile.js`, `npm ci --ignore-scripts`, `node scripts/check-dependencies.js`, `npm test`, installs `@koromix/koffi-darwin-arm64` pinned from `package-lock.json`, builds ad-hoc signed `dmg`/`zip` for `arm64`, verifies update metadata, and uploads artifacts + `latest-mac.yml`.
+4. **Publish job** (`ubuntu-latest`, 15 min timeout): checks that all 10 expected release assets are uploaded and non-empty before flipping the release from draft to published latest.

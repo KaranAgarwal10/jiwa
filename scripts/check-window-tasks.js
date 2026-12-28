@@ -4,10 +4,22 @@ const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
 const assert = require("node:assert/strict");
+if (process.platform !== "win32") {
+  console.log("Skipping Windows window-tasks check on " + process.platform);
+  return app.exit(0);
+}
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jiwa-window-test-"));
 app.setPath("userData", tmp);
+process.on("exit", () => {
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 app.on("window-all-closed", () => {});
-setTimeout(() => app.exit(2), 18000).unref();
+setTimeout(() => {
+  console.error("Window tasks check timed out");
+  app.exit(2);
+}, 18000).unref();
 app
   .whenReady()
   .then(async () => {

@@ -112,8 +112,8 @@ async function ready(name, request = fetch, signal) {
     return url;
   }
   const health = await get(name, "/health", request, signal).catch((error) => {
-    if (name !== "whisper") return null;
     signal?.throwIfAborted();
+    if (name !== "whisper") return null;
     if (error instanceof WhisperUnavailable) throw error;
     if (error instanceof SyntaxError) throw new WhisperUnavailable();
     throw new WhisperUnavailable(
@@ -132,9 +132,11 @@ async function ready(name, request = fetch, signal) {
       (health.engine !== "comni" || health.opensky_local !== true))
   ) {
     throw Error(
-      "Start Studio’s loopback-only MiniCPM server on " +
-        endpoint(name) +
-        " first. See the local setup guide.",
+      name === "minicpm"
+        ? "Start Studio’s loopback-only MiniCPM server on " +
+            endpoint(name) +
+            " first. See the local setup guide."
+        : "Start " + name + " on " + endpoint(name) + " first.",
     );
   }
 }
@@ -245,6 +247,8 @@ async function transcribe(wav, request, signal, language, tr) {
   const url = server
     ? await ready("whisper", request, signal)
     : endpoint("whisper");
+  if (typeof wav !== "string" || !wav.includes(","))
+    throw Error("Missing local audio clip.");
   const form = new FormData();
   form.append(
     "file",
@@ -258,7 +262,7 @@ async function transcribe(wav, request, signal, language, tr) {
   const hint = vocabulary[token];
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([
-    signal,
+    ...(signal ? [signal] : []),
     AbortSignal.timeout(whisperTimeout),
   ]);
   const timeout = (error) =>
@@ -275,7 +279,7 @@ async function transcribe(wav, request, signal, language, tr) {
     redirect: "error",
     signal: requestSignal,
   }).catch((error) => {
-    if (error.message === "fetch failed")
+    if (error?.message === "fetch failed")
       throw Error(
         server
           ? "Voice stopped unexpectedly. Try again."
@@ -296,9 +300,9 @@ async function transcribe(wav, request, signal, language, tr) {
   if (typeof text !== "string") throw Error("Missing local transcript.");
   const trimmed = text
     .trim()
-    .replace(/[.!?。]+$/u, "")
+    .replace(/[.!?।。]+$/u, "")
     .trim();
-  if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
+  if (hint && hint.replace(/[.।。]+$/u, "") === trimmed) return "";
   return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
     trimmed,
   )

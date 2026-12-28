@@ -1,5 +1,6 @@
 param([switch]$TestAudio)
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Speech
 $culture=[Globalization.CultureInfo]::GetCultureInfo('en-US')
 $installed=[System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()
@@ -23,19 +24,24 @@ $engine.LoadGrammar([System.Speech.Recognition.Grammar]::new($grammar))
 try {
  if($TestAudio){
    $voice=[System.Speech.Synthesis.SpeechSynthesizer]::new()
-   foreach($text in 'hey jeeva','hey jeeva open notepad','open calculator','stop'){
-    $stream=[IO.MemoryStream]::new()
-    $voice.SetOutputToWaveStream($stream)
-    $voice.Speak($text)
-    $voice.SetOutputToNull()
-    $stream.Position=0
-    $engine.SetInputToWaveStream($stream)
-    $r=$engine.Recognize()
-    Write-Output "$text => $($r.Text) $($r.Confidence)"
-    $engine.SetInputToNull()
-    $stream.Dispose()
-   }
-   $voice.Dispose()
+   try {
+     foreach($text in 'hey jeeva','hey jeeva open notepad','open calculator','stop'){
+      $stream=[IO.MemoryStream]::new()
+      try {
+        $voice.SetOutputToWaveStream($stream)
+        $voice.Speak($text)
+        $voice.SetOutputToNull()
+        $stream.Position=0
+        $engine.SetInputToWaveStream($stream)
+        $r=$engine.Recognize()
+        if($null -ne $r){Write-Output "$text => $($r.Text) $($r.Confidence)"}
+        else{Write-Output "$text => <no match>"}
+      } finally {
+        $engine.SetInputToNull()
+        $stream.Dispose()
+      }
+     }
+   } finally {$voice.Dispose()}
    exit
  }
  $engine.SetInputToDefaultAudioDevice()

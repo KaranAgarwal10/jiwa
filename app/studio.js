@@ -92,24 +92,31 @@ function intent(raw, phrases) {
     return { op: "deleteRoutine", name: m[1] };
   if (
     (m =
-      /^(?:remember (?:that )?|actually,? |yaad rakho (?:ki )?|याद रखो )(?:my )?(.+?)(?: is | hai |\s*=\s*)(.+)$/iu.exec(
+      /^(?:remember (?:that )?|actually,? |yaad rakho (?:ki )?|याद रखो (?:कि )?)(?:my |mera |meri |मेरा |मेरी )?(.+?)(?: is | hai | है |\s*=\s*)(.+)$/iu.exec(
         text,
       ))
   )
     return { op: "remember", name: m[1], text: m[2] };
   if (
     (m =
-      /^(?:what(?:'s| is) my |recall my |mera |meri )(.+?)(?: kya hai)?$/i.exec(
+      /^(?:yaad rakho (?:ki )?|याद रखो (?:कि )?)(?:my |mera |meri |मेरा |मेरी )?(\S+)\s+(.+?)\s+(?:hai|है)$/iu.exec(
+        text,
+      ))
+  )
+    return { op: "remember", name: m[1], text: m[2] };
+  if (
+    (m =
+      /^(?:what(?:'s| is) my |recall my |mera |meri |मेरा |मेरी )(.+?)(?: kya hai| क्या है)?$/iu.exec(
         text,
       )) &&
-    (/^(?:what|recall)/i.test(text) || / kya hai$/i.test(text))
+    (/^(?:what|recall)/i.test(text) || /(?: kya hai| क्या है)$/iu.test(text))
   )
     return { op: "recall", name: m[1] };
   if ((m = /^forget my (.+)$/i.exec(text)))
     return { op: "deleteFact", name: m[1] };
   if (
     (m =
-      /^(?:remind me|research) in (\d+) (minutes?|mins?|hours?|hrs?)(?: to)? (.+)$/i.exec(
+      /^(?:remind me|research) in (\d+) (minutes?|mins?|hours?|hrs?)(?: (?:to|about))? (.+)$/i.exec(
         text,
       ))
   )
@@ -153,7 +160,7 @@ function intent(raw, phrases) {
     return { op: "draft", to: m[1] };
   // Malformed definitions must never be handed to a model as desktop steps.
   if (
-    /^(?:(?:save|update|run|start|delete|forget) routine\b|remember |yaad rakho |remind me in |research in \d|draft report to )/i.test(
+    /^(?:(?:save|update|run|start|delete|forget) routine\b|remember |yaad rakho |याद रखो |remind me in |research in \d|draft (?:the )?(?:latest )?report (?:email )?to\b)/iu.test(
       text,
     )
   )
@@ -246,9 +253,9 @@ class Studio {
       fd = undefined;
       fs.renameSync(temp, this.file);
       renamed = true;
+      this.storageError = false;
     } catch {
       this.storageError = true;
-      this.persist = false;
     } finally {
       if (fd !== undefined) {
         try {

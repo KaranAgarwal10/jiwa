@@ -22,6 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Validate release tag format
+        run: |
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Invalid release tag format: $TAG"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
@@ -43,6 +49,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
+      - name: Validate release tag format
+        run: |
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Invalid release tag format: $TAG"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
@@ -52,6 +64,8 @@ jobs:
           cache: npm
       - run: node scripts/check-lockfile.js
       - run: npm ci --ignore-scripts
+      - run: node scripts/check-dependencies.js
+      - run: npm test
       - name: Build the installer and portable zip
         run: npx electron-builder --win --x64 --publish never
       - run: node scripts/verify-update.js win32 x64
@@ -72,6 +86,12 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
+      - name: Validate release tag format
+        run: |
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Invalid release tag format: $TAG"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
@@ -81,6 +101,8 @@ jobs:
           cache: npm
       - run: node scripts/check-lockfile.js
       - run: npm ci --ignore-scripts
+      - run: node scripts/check-dependencies.js
+      - run: npm test
       - name: Include the Apple silicon native module on the Intel builder
         run: |
           KOFFI_VER="$(node -e 'const v = require("./package-lock.json").packages["node_modules/@koromix/koffi-darwin-arm64"]?.version; if (!/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(v || "")) throw Error("Missing @koromix/koffi-darwin-arm64 version in package-lock.json"); console.log(v);')"
@@ -103,6 +125,7 @@ jobs:
   publish:
     needs: [windows, mac]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Verify uploaded files and publish
         env:

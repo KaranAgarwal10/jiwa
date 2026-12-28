@@ -1,8 +1,11 @@
 const { contextBridge, ipcRenderer: ipc } = require("electron");
 contextBridge.exposeInMainWorld("sky", {
   on: (name, fn) => {
-    if (["ui", "mark", "clear"].includes(name))
-      ipc.on(name, (_, ...args) => fn(...args));
+    if (["ui", "mark", "clear"].includes(name)) {
+      const listener = (_, ...args) => fn(...args);
+      ipc.on(name, listener);
+      return () => ipc.removeListener(name, listener);
+    }
   },
   send: (name, ...args) => {
     if (

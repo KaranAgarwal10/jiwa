@@ -8,7 +8,7 @@ const {
   aim,
   nameScore,
 } = require("./map");
-const { cost, needsHand } = require("./cost");
+const { cost, needsHand, isShellApp } = require("./cost");
 const { expectation, verifyGoal, buttonRenamed } = require("../evidence");
 const renamed = "Clicked once. The button label changed.";
 
@@ -35,6 +35,7 @@ function centerButton(step, item) {
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
   if (step.action.includes("click")) return true;
+  if (step.action === "open") return isShellApp(step.text);
   if (step.action === "press")
     return step.effect === "send" || !safeKey.test(step.text);
   return [
@@ -44,6 +45,9 @@ function needsReview(step) {
     "close_window",
     "close_tab",
     "save_screenshot",
+    "gmail_compose",
+    "attach_file",
+    "select_file",
   ].includes(step.action);
 }
 const mutates = (s) =>
@@ -144,7 +148,12 @@ class Guard {
     this.controller = new AbortController();
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
-    this.observation = this.retry = this.cached = this.attempt = null;
+    this.observation =
+      this.retry =
+      this.cached =
+      this.attempt =
+      this.looked =
+        null;
     this.unverified = false;
     this.unverifiedClick = false;
     // Words typed for one request must never appear in a question about another.
@@ -366,7 +375,7 @@ class Guard {
           item.target.control.selected !== !step.desired ||
           item.target.control.id !== old.target.control.id)) ||
       ((!step.target || step.ordinalOnly) &&
-        item.target.control.id !== old.target.control.id) ||
+        (!old || item.target.control.id !== old.target.control.id)) ||
       hit(items, item.x, item.y) !== item ||
       observation !== this.observation ||
       (observation.window && this.activeWindow() !== observation.window)
@@ -418,7 +427,7 @@ class Guard {
           "Nothing was sent: this exact input was already tried and nothing changed. Do not repeat it. Look at the new screenshot and try another way: the correct element, a slightly different point inside it, double_click, the keyboard, or scrolling.",
         );
     }
-    const review = needsReview(step, item);
+    const review = needsReview(step);
     if (!click && !review) return {};
     await check();
     const frame = observation?.frame ?? (await this.read());
@@ -513,7 +522,16 @@ class Guard {
       let ok;
       try {
         claim?.(item);
-        ok = await this.access.run("press", { ...item.target, check });
+        ok = await this.access.run("press", {
+          ...item.target,
+          check: () =>
+            Promise.resolve()
+              .then(() => check())
+              .catch((error) => {
+                if (!signal.aborted && !paused) paused = error;
+                throw error;
+              }),
+        });
       } finally {
         clearInterval(poll);
       }

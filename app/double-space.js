@@ -48,7 +48,13 @@ class DoubleTap {
       // By the first tap's release its press was counted. Since then only
       // this press may count, though the counter can trail the key a moment.
       const between = first ? count - first.count : -1;
-      if (first && now - first.up <= this.gap && between >= 0 && between <= 1) {
+      if (
+        first &&
+        now - first.up <= this.gap &&
+        this.keyAt < first.up &&
+        between >= 0 &&
+        between <= 1
+      ) {
         this.second = true;
         return "double";
       }

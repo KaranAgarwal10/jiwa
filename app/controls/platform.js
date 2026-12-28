@@ -61,13 +61,19 @@ class Access {
     this.limit = limit;
   }
   close() {
-    this.pending?.abort();
+    const pending = this.pending;
+    this.pending = null;
+    this.pendingMethod = null;
+    pending?.abort();
     this.adapter?.close?.();
   }
   async run(method, target = {}) {
     if (
       !this.adapter ||
-      (this.pending && (method !== "snapshot" || this.pendingMethod === "press"))
+      (this.pending &&
+        (method !== "snapshot" ||
+          this.pendingMethod === "press" ||
+          this.pendingMethod === "matches"))
     )
       return null;
     this.pending?.abort();

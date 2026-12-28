@@ -90,6 +90,7 @@ function wheelCommand(text) {
 // Require an explicit video target for media playback. Bare "pause", "mute"
 // or "stop" belong to Jiwa's own microphone and session controls.
 function browserControl(text) {
+  if (typeof text !== "string") return;
   const phrase = text
     .replace(/^(?:can you |could you |would you |please )/, "")
     .replace(/(?:वीडियो|विडियो|वीडिओ)/gu, "video")
@@ -268,7 +269,7 @@ function destination(body) {
     );
   if (
     !search ||
-    /^(?:ka?ro|ka?r ?(?:do|de|lo)|करो|कर दो|for)$/u.test(search[1])
+    /^(?:ka?ro|ka?r ?(?:do|de|lo)|करो|कर ?(?:दो|दे|लो)|for)$/u.test(search[1])
   )
     return;
   return { site: engine?.[1] || "google", query: search[1] };

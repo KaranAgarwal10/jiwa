@@ -8,6 +8,11 @@ const dir = fs.mkdtempSync(
   path.join(require("node:os").tmpdir(), "opensky-live-"),
 );
 app.setPath("userData", dir);
+process.on("exit", () => {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {}
+});
 delete process.env.OPENAI_API_KEY;
 delete process.env.AI_GATEWAY_API_KEY;
 delete process.env.OPENROUTER_API_KEY;
@@ -16,7 +21,7 @@ delete process.env.GEMINI_API_KEY;
 delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
 process.on("uncaughtException", (e) => {
   console.error(e);
-  process.exit(1);
+  app.exit(1);
 });
 fs.writeFileSync(
   path.join(dir, "preferences.json"),
@@ -35,9 +40,10 @@ app
     const bar = BrowserWindow.getAllWindows().find((w) =>
       w.webContents.getURL().endsWith("bar.html"),
     );
+    assert(bar, "Command bar window did not open");
     const run = (code) => bar.webContents.executeJavaScript(code);
     const models = await run('sky.invoke("models")');
-    assert(models.length, "Sign in to ChatGPT in Opensky or Codex first");
+    assert(models.length, "Sign in to ChatGPT in Jiwa or Codex first");
     const { id } = models.find((m) => m.id === "gpt-6.1-terra") || models[0];
     await run(
       `sky.invoke("connect", { connection: "chatgpt", model: ${JSON.stringify(id)} })`,

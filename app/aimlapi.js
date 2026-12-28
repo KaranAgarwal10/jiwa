@@ -10,7 +10,7 @@ let catalogCache = null;
 async function aimlapiModels(request = fetch) {
   const useCache = request === fetch;
   if (useCache && catalogCache && Date.now() < catalogCache.expires)
-    return catalogCache.models;
+    return catalogCache.models.map((m) => ({ ...m }));
   const response = await request(base + "/models?include=all", {
     signal: AbortSignal.timeout(8000),
     redirect: "error",
@@ -42,7 +42,7 @@ async function aimlapiModels(request = fetch) {
     .map((id) => ({ id }));
   if (useCache)
     catalogCache = { expires: Date.now() + catalogTtl, models };
-  return models;
+  return models.map((m) => ({ ...m }));
 }
 
 class AIMLAPI extends WhisperGateway {

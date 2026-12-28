@@ -7,6 +7,8 @@ const { frontApp } = require("../app/controls/front");
 const { local, validate } = require("../app/commands");
 const { openWindowsApp } = require("../app/windows-apps");
 const { checkOpened } = require("../app/open-check");
+if (process.platform !== "win32")
+  throw Error("check-windows-launch.js runs on Windows only.");
 const user = require("koffi").load("user32.dll");
 const close = user.func(
   "int PostMessageW(uintptr_t, uint32_t, uintptr_t, intptr_t)",

@@ -7,14 +7,25 @@ const { load } = require("js-yaml");
 const { verifyManifest } = require("../app/updates");
 const { version } = require("../package.json");
 const [, , platform, arch] = process.argv;
-assert.ok(["win32", "darwin"].includes(platform));
+assert.ok(["win32", "darwin", "linux"].includes(platform));
 assert.ok(["x64", "arm64"].includes(arch));
 const mac = platform === "darwin";
+const linux = platform === "linux";
 const file =
   "Jiwa-" +
   version +
-  (mac ? "-mac-" + arch + ".zip" : "-win-" + arch + "-Setup.exe");
-const manifest = mac ? "latest-mac.yml" : "latest.yml";
+  (mac
+    ? "-mac-" + arch + ".zip"
+    : linux
+      ? "-linux-" + arch + ".AppImage"
+      : "-win-" + arch + "-Setup.exe");
+const manifest = mac
+  ? "latest-mac.yml"
+  : linux
+    ? arch === "x64"
+      ? "latest-linux.yml"
+      : "latest-linux-" + arch + ".yml"
+    : "latest.yml";
 const read = (name) => fs.readFileSync(path.join("dist", name));
 const info = load(read(manifest).toString("utf8"));
 verifyManifest(info, { version, file });

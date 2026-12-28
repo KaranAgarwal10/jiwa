@@ -82,7 +82,7 @@ function createAdapter(lib) {
 
   function string(ref) {
     if (!ref || type(ref) !== stringType || length(ref) > 96) return "";
-    const buf = Buffer.alloc(384);
+    const buf = Buffer.alloc(385);
     if (!getString(ref, buf, buf.length, utf8)) return "";
     const text = buf.toString("utf8", 0, buf.indexOf(0));
     return text.length === length(ref) ? text : "";
@@ -531,7 +531,7 @@ function createAdapter(lib) {
   }
   return {
     snapshot: ({ signal } = {}) => run(null, false, signal),
-    tabs: (options) => run(null, false, options.signal, options),
+    tabs: (options) => run(null, false, options?.signal, options),
     matches: (target) => run(target ?? {}, false, target?.signal),
     press: (target) => run(target ?? {}, true, target?.signal),
     dispose,
