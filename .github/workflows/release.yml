@@ -126,20 +126,18 @@ jobs:
             Jiwa-*-mac-arm64.dmg Jiwa-*-mac-arm64.zip latest-mac.yml Jiwa-Mac-AppleSilicon.dmg
 
   publish:
-    needs: [windows, mac]
+    needs: [windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Verify uploaded files and publish
+      - name: Verify uploaded Windows files and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft |
             jq -e --arg v "${TAG#v}" '
-              .isDraft and
               ([.assets[] | select(.state == "uploaded" and .size > 0) | .name] as $files |
                 (["Jiwa-\($v)-win-x64-Setup.exe", "Jiwa-\($v)-win-x64-Setup.exe.blockmap",
                   "Jiwa-\($v)-win-x64.zip", "Jiwa-Windows-Setup.exe", "Jiwa-Windows-Portable.zip",
-                  "Jiwa-\($v)-mac-arm64.dmg", "Jiwa-\($v)-mac-arm64.zip", "Jiwa-Mac-AppleSilicon.dmg",
-                  "latest.yml", "latest-mac.yml"] - $files | length == 0))'
+                  "latest.yml"] - $files | length == 0))'
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
