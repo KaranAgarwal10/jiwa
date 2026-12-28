@@ -6,7 +6,7 @@
 
 Control your Windows PC or Mac by voice in **Hindi, English, or Hinglish**.
 
-[![Latest Release](https://img.shields.io/badge/release-v0.9.7-5365bc?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases/tag/v0.9.7)
+[![Latest Release](https://img.shields.io/badge/release-v0.9.8-5365bc?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases/tag/v0.9.8)
 [![Download Windows](https://img.shields.io/badge/Download-Windows-125bcb?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe)
 [![Download Mac](https://img.shields.io/badge/Download-Mac%20%C2%B7%20Apple%20silicon-282d40?style=flat-square&logo=apple&logoColor=white)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg)
 [![MIT License](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/blob/main/LICENSE)
@@ -28,7 +28,7 @@ Jiwa is an open-source Electron desktop voice assistant that lets you open apps,
 | [Privacy and Security](Privacy-and-Security) | Encryption, local wake word, approval modes, v0.9.4/v0.9.5 IPC, download & persistence hardening, opt-in GA4 analytics, and vulnerability reporting. |
 | [Build and Testing](Build-and-Testing) | Building from source, npm scripts, unit tests, Windows integration checks, and live voice tests. |
 | [Troubleshooting](Troubleshooting) | Solutions for common setup, microphone, API key, pointer, permission, and platform issues. |
-| [Changelog](Changelog) | Release history and highlights from `v0.6.0` through `v0.9.7`. |
+| [Changelog](Changelog) | Release history and highlights from `v0.6.0` through `v0.9.8`. |
 
 ## Quick Start
 
@@ -37,13 +37,13 @@ Jiwa is an open-source Electron desktop voice assistant that lets you open apps,
 3. On Windows, open **Voice → Start AI voice after wake** and click **Enable “Hey Jiwa”**.
 4. Press **Ctrl + Space** anytime to toggle the floating bar, and **Esc** to stop the active task.
 
-## Highlights in v0.9.7
+## Highlights in v0.9.8
 
-- **Fix post-minimize permission denied (Windows)** — Updated Electron's session permission handlers via `sessionPermissionAllowed()` (`app/permissions.js`, `app/main.js`) to allow `display-capture` for the `bar` main frame and `media` checks with `audio`/omitted/`unknown` `mediaType`, preserving minimize-everything behavior.
-- **Reliable “Hey Jiwa” wake word (Windows)** — Added retry/recovery guards in `app/wake.ps1` plus `stderr` logging, bounded exponential backoff retry, `scheduleWakeResume(...)`, and 2500ms `startLive` fallback resume in `app/wake.js` and `app/jiwa.js`.
-- **Tests & docs** — Added `test/permissions.test.js`, extended `test/wake.test.js`, and updated `README.md` and `wiki/`.
+- **Post-wake command execution** — Added `"open google"` to `app/wake.json`, honored the 30s awake window for uncertain follow-ups in `app/wake.js`, routed all `web()`-matching wake and `send` commands directly (`app/jiwa.js`, `app/main.js`), and added `open` / `search()` fallbacks in `spokenDesktop()` and `workflow()`.
+- **AI & voice reliability** — Added `localLaunch()` verbal-only fallback in `app/gemini.js`, guarded empty frames and logged turn mismatches in `app/realtime.js`, and unified punctuation-tolerant wake prefix stripping across `app/jiwa-commands.js`, `app/commands.js`, `app/desktop-voice.js`, and `app/browser-voice.js`.
+- **Windows diagnostics & app lookup** — Hardened `dictate.ps1` execution/diagnostics with `-ExecutionPolicy Bypass`, allowed bare `https://` origins with a 5s retry cooldown in `app/windows-apps.js`, and fixed optional chaining in `app/desktop-state.js`.
 
-See the full [v0.9.7 release notes](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.7.md) or browse the [Changelog](Changelog).
+See the full [v0.9.8 release notes](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.8.md) or browse the [Changelog](Changelog).
 
 ---
 

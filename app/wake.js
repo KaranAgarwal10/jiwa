@@ -23,9 +23,9 @@ class Listener {
     return command || "wake";
   }
   // A phrase heard without enough confidence never runs. Stop still stops.
-  // A command said with the wake words is named back, so the person can say
-  // it again. Anything else, such as noise near the wake words, is ignored.
-  doubt(raw) {
+  // A command said with the wake words (or while awake) is named back, so the
+  // person can say it again. Anything else, such as noise, is ignored.
+  doubt(raw, now = Date.now(), requirePrefix = false) {
     const s = raw
       .trim()
       .toLowerCase()
@@ -37,7 +37,8 @@ class Listener {
       spec.commands[k].includes(rest),
     );
     if (command === "stop") return "stop";
-    if (prefix && command) return command;
+    if (!command) return;
+    if (prefix || (!requirePrefix && now < this.until)) return command;
   }
 }
 const WAKE_MAX_RETRIES = 3;

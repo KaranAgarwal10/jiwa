@@ -225,9 +225,14 @@ function mapSearch(body) {
   return { site: "maps", query };
 }
 function destination(body) {
+  if (typeof body !== "string" || body.length > 320) return;
+  body = body
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?।]+$/u, "")
+    .replace(/[ \t]+/g, " ");
   if (
     !body ||
-    body.length > 320 ||
     /["“”\n;,]|(?:^| )(?:and (?:then|scroll|click|open|close|type|send|press|delete|search|go|select|download|save|wait|move|hover|play|pause|mute|unmute|reload|refresh)|then|phir|fir|aur|और|फिर|uske baad|उसके बाद|mat|nahi|मत|नहीं)(?: |$)/u.test(
       body,
     )

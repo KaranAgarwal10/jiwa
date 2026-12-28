@@ -6,7 +6,7 @@
 
 Control your Windows PC or Mac by voice in **Hindi, English or Hinglish**.
 
-[![Jiwa v0.9.7 release notes](https://img.shields.io/badge/release-v0.9.7-5365bc?style=flat-square)](releases/v0.9.7.md)
+[![Jiwa v0.9.8 release notes](https://img.shields.io/badge/release-v0.9.8-5365bc?style=flat-square)](releases/v0.9.8.md)
 [![Release downloads](https://img.shields.io/github/downloads/KaranAgarwal10/jiwa/total?style=flat-square&color=245bb7)](https://github.com/KaranAgarwal10/jiwa/releases)
 [![GitHub stars](https://img.shields.io/github/stars/KaranAgarwal10/jiwa?style=flat-square&color=19786c)](https://github.com/KaranAgarwal10/jiwa/stargazers)
 [![Windows and macOS](https://img.shields.io/badge/OS-Windows%20%2B%20macOS-0e7490?style=flat-square)](#download)
@@ -28,17 +28,17 @@ Control your Windows PC or Mac by voice in **Hindi, English or Hinglish**.
 
 <sub>Latest published build · Windows 10/11 x64 (unsigned) · Apple silicon Mac (not notarized)</sub>
 
-## What's new in v0.9.7
+## What's new in v0.9.8
 
-Fixes Windows post-minimize **Permission denied / Access denied** errors and intermittent **“Hey Jiwa”** wake-word failures.
+Fixes post-wake action execution after saying **“Hey Jiwa”** so spoken commands like **“open Google”** execute smoothly instead of silently stalling.
 
-- **Fix post-minimize permission denied (Windows)** — Added `sessionPermissionAllowed()` in `app/permissions.js` and updated Electron's `setPermissionRequestHandler` / `setPermissionCheckHandler` in `app/main.js` to allow `display-capture` for the `bar` main frame and `media` checks with `audio`/omitted/`unknown` `mediaType`, while keeping explicit `video` media, unknown permissions, and non-app/subframe callers denied and preserving minimize-everything behavior.
-- **Fix intermittent “Hey Jiwa” wake word (Windows)** — Hardened `app/wake.ps1` with missing-recognizer guards, `SetInputToDefaultAudioDevice()` retries, and `Recognize()` `try/catch` recovery; added bounded exponential backoff retry, `stderr` logging, `scheduleWakeResume(...)`, a 2500ms fallback resume after `startLive`, and clean `wakeMode` resets in `app/wake.js` and `app/jiwa.js`.
-- **Tests & documentation** — Added `test/permissions.test.js`, extended `test/wake.test.js`, and updated `README.md` and `wiki/` for `v0.9.7`.
+- **Post-wake command routing** — Added `"open google"` (`"google kholo"`, `"google khol do"`) to `app/wake.json`, honored the 30s awake window in `Listener.doubt()` (`app/wake.js`), routed all `web()`-matching wake and `dispatch("send")` commands immediately (`app/jiwa.js`, `app/main.js`), and added direct `open` / `search()` fallbacks in `spokenDesktop()` and `workflow()`.
+- **Gemini Live & Realtime reliability** — Added `localLaunch()` verbal-only fallback in `app/gemini.js`, guarded empty `input_image` frames in `app/realtime.js`, and logged dropped turn/audio mismatches and command errors.
+- **Voice parsing & Windows fixes** — Shared punctuation-tolerant wake prefix stripping across `app/jiwa-commands.js` and `app/commands.js`, normalized casing/punctuation in `app/desktop-voice.js` and `app/browser-voice.js`, hardened `dictate.ps1` execution/diagnostics with `-ExecutionPolicy Bypass`, allowed bare `https://` origins with a 5s retry cooldown in `app/windows-apps.js`, and fixed optional chaining in `app/desktop-state.js`.
 
-Read the full changelog in the [v0.9.7 release notes](releases/v0.9.7.md).
+Read the full changelog in the [v0.9.8 release notes](releases/v0.9.8.md).
 
-## What you can do in v0.9.7
+## What you can do in v0.9.8
 
 - **Browse** — “Naye tab mein YouTube kholo.” → “Aadha page neeche scroll karo.”
 - **Point and click** — “Review button par mouse le jao.” → “Right wala.” → “Ab ispe click karo.”
@@ -97,7 +97,7 @@ npm test                     # run the tests
 npx electron-builder --win   # build the Windows installer into dist/
 ```
 
-See [Testing Jiwa](https://github.com/KaranAgarwal10/jiwa/blob/main/TESTING.md) for the test data and desktop checks, the [Jiwa Wiki](https://github.com/KaranAgarwal10/jiwa/wiki) for full documentation, [Security](SECURITY.md), and [Analytics](ANALYTICS.md). Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.7` starts the [Windows and Mac release workflow](https://github.com/KaranAgarwal10/jiwa/blob/main/.github/workflows/release.yml).
+See [Testing Jiwa](https://github.com/KaranAgarwal10/jiwa/blob/main/TESTING.md) for the test data and desktop checks, the [Jiwa Wiki](https://github.com/KaranAgarwal10/jiwa/wiki) for full documentation, [Security](SECURITY.md), and [Analytics](ANALYTICS.md). Build the Mac app on macOS with `npx electron-builder --mac`. Pushing a version tag such as `v0.9.8` starts the [Windows and Mac release workflow](https://github.com/KaranAgarwal10/jiwa/blob/main/.github/workflows/release.yml).
 
 <div align="center">
 

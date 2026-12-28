@@ -209,12 +209,15 @@ class Live {
     if (this.closed || g !== this.generation) return;
     const hint = this.observe && (await this.observe(frame));
     if (this.closed || g !== this.generation) return;
-    const content = [{ type: "input_image", image_url: frame }];
+    const content = [];
+    if (frame) content.push({ type: "input_image", image_url: frame });
+    else console.warn("[realtime] Skipping empty frame in respond()");
     if (hint) content.push({ type: "input_text", text: hint });
     if (text) content.push({ type: "input_text", text });
-    this.send("conversation.item.create", {
-      item: { type: "message", role: "user", content },
-    });
+    if (content.length)
+      this.send("conversation.item.create", {
+        item: { type: "message", role: "user", content },
+      });
     this.requestResponse(g);
   }
   requestResponse(g) {
@@ -305,7 +308,13 @@ class Live {
         await this.prefetch(this.generation);
         break;
       case "input_audio_buffer.committed":
-        if (this.speaking !== this.generation) return;
+        if (this.speaking !== this.generation) {
+          console.warn(
+            "[realtime] Dropped input_audio_buffer.committed: speaking/generation mismatch",
+            { speaking: this.speaking, generation: this.generation },
+          );
+          return;
+        }
         this.rounds = 0;
         if (this.preview && Date.now() - this.preview.at < 500) {
           if (this.preview.frame !== this.uploaded)
@@ -356,6 +365,11 @@ class Live {
       case "response.created":
         if (e.response?.metadata?.turn === String(this.generation))
           this.id = e.response.id;
+        else
+          console.warn("[realtime] Ignored response.created: turn mismatch", {
+            turn: e.response?.metadata?.turn,
+            generation: String(this.generation),
+          });
         break;
       case "response.output_text.delta":
         if (
@@ -371,8 +385,16 @@ class Live {
           e.response?.metadata?.turn !== String(g) ||
           !this.pending ||
           (this.id && e.response.id && this.id !== e.response.id)
-        )
+        ) {
+          console.warn("[realtime] Ignored response.done: turn/id mismatch", {
+            turn: e.response?.metadata?.turn,
+            generation: String(g),
+            pending: this.pending,
+            expectedId: this.id,
+            responseId: e.response?.id,
+          });
           return;
+        }
         this.pending = false;
         if (e.response.status !== "completed")
           throw Error(

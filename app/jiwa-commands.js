@@ -1,10 +1,16 @@
 // "Hey Jiwa, …" typed or heard: drop the wake words before matching.
 const { wake } = require("./wake.json");
-const names = [...new Set(wake.map((w) => w.split(" ").slice(1).join(" ")))];
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const names = [
+  ...new Set(wake.map((w) => w.split(" ").slice(1).join(" "))),
+].sort((a, b) => b.length - a.length);
+const sep = "[ ,.:;!?-]+";
+const greeting = "(?:hey|hi|hello|okay|ok)";
 const prefix = new RegExp(
-  "^(?:(?:hey|hi|hello|okay|ok)[ ,]+)?(?:open\\s*sky|" +
-    names.join("|") +
-    ")[ ,]+",
+  `^(?:${greeting}${sep}(?:open\\s*sky|${names.map(escapeRe).join("|")})|open\\s*sky|${names
+    .filter((n) => n !== "arrow")
+    .map(escapeRe)
+    .join("|")})${sep}`,
   "i",
 );
 function translateCommand(s, platform = process.platform) {
@@ -170,6 +176,7 @@ function dictationFor(op, direct, platform = process.platform) {
   return op === "dictate" ? "unavailable" : "";
 }
 module.exports = {
+  prefix,
   translateCommand,
   search,
   splitCommand,

@@ -145,7 +145,7 @@ function windowsBackend(self) {
       const hidden = [0];
       if (!cloaked(h, 14, hidden, 4) && hidden[0]) continue;
       const process = identify(h);
-      const app = process?.id.toLowerCase() || "";
+      const app = process?.id?.toLowerCase() || "";
       if (!app || self.includes(app)) continue;
       nextHandles.set(id, h);
       const isFrame = app === "applicationframehost.exe";

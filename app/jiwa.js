@@ -271,8 +271,20 @@ function start(adapter) {
           return;
         }
         if (!line.startsWith("HEARD ")) return;
-        const cmd = session.hear(line.slice(6), Date.now(), cloud);
-        if (!cmd) return;
+        const heardText = line.slice(6).trim();
+        const cmd = session.hear(heardText, Date.now(), cloud);
+        if (!cmd) {
+          if (wakeState === "awake" && heardText) {
+            console.warn("[jiwa:wake] unrecognized:", heardText);
+            notify(
+              "wake",
+              "Heard “" +
+                heardText.slice(0, 60) +
+                "” — not a wake shortcut.",
+            );
+          }
+          return;
+        }
         if (cmd === "stop") {
           chime("off");
           halt();
@@ -322,8 +334,7 @@ function start(adapter) {
               dictate("YouTube par ");
             return;
           }
-          if (cmd === "open youtube") {
-            await web(cmd);
+          if (!startLive && (await web(cmd))) {
             return;
           }
           if (w.isFocused()) w.minimize();
@@ -581,29 +592,49 @@ function start(adapter) {
       process.env;
     const p = (dictation = spawn(
       ps,
-      ["-NoProfile", "-NonInteractive", "-File", script("dictate.ps1")],
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        script("dictate.ps1"),
+      ],
       {
         env: { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH },
         windowsHide: true,
-        stdio: ["ignore", "pipe", "ignore"],
+        stdio: ["ignore", "pipe", "pipe"],
       },
     ));
+    let stderrBuf = "";
+    p.stderr?.on("data", (chunk) => {
+      if (stderrBuf.length < 600) stderrBuf += String(chunk);
+    });
     adapter.dictating?.();
     notify("dictating", "Starting Windows speech • English US");
     const resumeToken = generation;
     const rl = require("node:readline").createInterface({ input: p.stdout });
-    async function end(text) {
+    async function end(text, exitCode) {
       if (dictation !== p) return;
       clearTimeout(dictationTimer);
       dictationTimer = null;
       rl.close();
       dictation = null;
       p.kill();
+      const detail = stderrBuf.trim().slice(0, 240);
+      if ((exitCode && exitCode !== 0) || (!text && detail)) {
+        console.warn("[jiwa:dictate]", exitCode ?? "", detail);
+      }
       try {
         if (prefix) {
           if (text?.trim()) await web(prefix + text.trim().slice(0, 300));
           else
-            notify("error", "I missed the search. Say YouTube search again.");
+            notify(
+              "error",
+              detail
+                ? "Dictation failed. Check Windows speech settings."
+                : "I missed the search. Say YouTube search again.",
+            );
           if (
             !w.isDestroyed() &&
             !listener &&
@@ -620,7 +651,9 @@ function start(adapter) {
           text ? "dictated" : "error",
           text
             ? "Voice draft ready • review and send"
-            : "No speech detected. Check your Windows microphone.",
+            : detail
+              ? "Dictation failed. Check Windows speech settings."
+              : "No speech detected. Check your Windows microphone.",
         );
       } catch {
         notify("error", "Voice dictation interrupted.");
@@ -634,8 +667,12 @@ function start(adapter) {
         notify("dictating", "Listening locally • one English command");
       if (s.startsWith("TEXT ")) end(s.slice(5));
     });
-    p.on("exit", () => end());
-    p.on("error", () => end());
+    p.on("exit", (code) => end(undefined, code));
+    p.on("error", (err) => {
+      if (err?.message && stderrBuf.length < 600)
+        stderrBuf += String(err.message);
+      end(undefined, -1);
+    });
     p.on("close", () => rl.close());
     dictationTimer = setTimeout(() => end(), 20000);
     dictationTimer.unref?.();

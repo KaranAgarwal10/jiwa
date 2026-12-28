@@ -12,7 +12,8 @@
 - Note that **“Hey Jiwa”** and Windows local dictation use the **Windows default recording device** — check Windows Sound Settings if you use a headset mic.
 - If a packaged build fails to wake, ensure `app.asar.unpacked/app/wake.json`, `wake.ps1`, `dictate.ps1`, and `speak.ps1` exist (validated automatically in v0.9.4+ builds).
 - In **v0.9.7+**, Jiwa automatically retries transient Windows speech/audio-device errors (with backoff) and resumes listening if voice startup aborts after minimizing.
-- Wait for the **Listening** state before speaking a multi-word request, or say a supported one-shot command like *"Hey Jiwa, open Chrome"*.
+- Wait for the **Listening** state before speaking a multi-word request, or say a supported one-shot command like *"Hey Jiwa, open Chrome"* or *"Hey Jiwa, open Google"*.
+- In **v0.9.8+**, Jiwa honors the 30-second awake window for moderate-confidence follow-ups, routes web commands like *"open Google"* immediately, notifies you if a phrase wasn't recognized while awake, and reports clearer Windows dictation diagnostics.
 
 ## “Permission Denied” After Minimizing on Startup (Windows)
 

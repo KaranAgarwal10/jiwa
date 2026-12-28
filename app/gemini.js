@@ -771,6 +771,24 @@ class Gemini {
         turn.heard?.trim()
       )
         return this.localDesktop(turn, []);
+      if (
+        !turn.desktop &&
+        !turn.rounds &&
+        !turn.declined &&
+        this.streaming &&
+        turn.heard?.trim() &&
+        turn.launch?.step &&
+        !turn.launch.remaining &&
+        this.act
+      ) {
+        let steps;
+        try {
+          steps = validate([turn.launch.step]);
+        } catch {
+          steps = null;
+        }
+        if (steps) return this.localLaunch(turn, steps);
+      }
       // A model sometimes ends the response with "VS Code is open".
       // Give it one fresh observation and the unfinished part, never replay
       // an action. A question from the model should reach the user as-is.
@@ -953,6 +971,53 @@ class Gemini {
         : verified
           ? "done"
           : "note",
+    );
+    this.renewIfIdle();
+  }
+  async localLaunch(turn, steps) {
+    if (
+      this.turn !== turn ||
+      turn.pending ||
+      turn.rounds ||
+      turn.controller.signal.aborted
+    )
+      return;
+    if (this.direct && this.streaming && turn.heard?.trim())
+      this.localReceipt = {
+        until: performance.now() + 6000,
+        phrase: turn.heard.trim(),
+      };
+    turn.pending = new Set();
+    turn.toolTurn = this.direct;
+    turn.rounds += 1;
+    this.deadline(turn);
+    let output;
+    let failed = false;
+    try {
+      output = await this.act(steps);
+      if (
+        failedStep.test(output || "") ||
+        /No visible change|Nothing was sent|could not be confirmed/i.test(
+          output || "",
+        )
+      )
+        failed = true;
+    } catch (error) {
+      failed = true;
+      output =
+        error.message || "I couldn't open the app. What is its exact name?";
+    }
+    if (this.turn !== turn) return;
+    const verified = !failed;
+    if (verified && this.streaming && !turn.audible) this.acknowledge?.();
+    this.turn = null;
+    turn.controller.abort();
+    clearTimeout(this.timer);
+    this.done(
+      verified
+        ? output || "Done"
+        : output || "I couldn't open the app. What is its exact name?",
+      verified ? "done" : "note",
     );
     this.renewIfIdle();
   }

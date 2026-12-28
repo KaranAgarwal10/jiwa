@@ -1712,8 +1712,10 @@ let batchActive = false;
 function spokenDesktop(text) {
   const direct = desktopRequest(text);
   if (direct) return direct;
+  if (declinedAction(text)) return;
   const step = shortcuts.peek(text, config.language);
   if (step?.action === "scroll") return { kind: "scroll", dy: step.dy };
+  if (step?.action === "open") return { kind: "local", step };
 }
 async function performDesktop(task) {
   const token = epoch;
@@ -3388,6 +3390,17 @@ function connect(voiceSession = false) {
       if (isWorkflow(text)) return runWorkflow(text, true);
       const task = desktopRequest(text);
       if (task) return performDesktop(task);
+      if (declinedAction(text)) return;
+      const step = shortcuts.peek(text, config.language);
+      if (step?.action === "open")
+        return performDesktop({ kind: "local", step });
+      const url = require("./jiwa-commands").search(text);
+      if (url && url !== "query") {
+        return shell.openExternal(url).then(() => {
+          rememberAction("Opened " + new URL(url).hostname);
+          return tr("Done");
+        });
+      }
     },
     // Window titles and recent actions require their own permission.
     observe: async (frame, share = true) => {
@@ -3599,6 +3612,7 @@ ipcMain.on("hide", (event) => {
 // Only the bar's microphone speaks to the AI.
 const { loudness } = require("./wave");
 let lastMeter = 0;
+let lastAudioDropLog = 0;
 ipcMain.on("audio", (event, bytes) => {
   if (
     !bar ||
@@ -3609,7 +3623,23 @@ ipcMain.on("audio", (event, bytes) => {
   )
     return;
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice || bytes.byteLength !== (live?.rate || 24000) / 25) return;
+  if (!voice) return;
+  const expectedBytes = (live?.rate || 24000) / 25;
+  if (bytes.byteLength !== expectedBytes) {
+    const now = performance.now();
+    if (now - lastAudioDropLog > 5000) {
+      lastAudioDropLog = now;
+      console.warn(
+        "Audio chunk dropped: byteLength mismatch",
+        bytes.byteLength,
+        "expected",
+        expectedBytes,
+        "rate",
+        live?.rate,
+      );
+    }
+    return;
+  }
   if (awaitingMic) {
     awaitingMic = false;
     hub?.notify(
@@ -3896,7 +3926,7 @@ ipcMain.on("command", (event, input) => {
   request = input;
   settleAfterBarClick();
   return submitBar(input).catch((err) => {
-    console.error("Command failed", err?.name);
+    console.error("Command failed", err?.name, err?.message);
     stop("Command failed. Try again.");
   });
 });
@@ -4805,6 +4835,7 @@ else
           opened: (url, where) =>
             rememberAction("Opened " + new URL(url).hostname + " in " + where),
           dispatch: async (op, text) => {
+            if (op === "send" && hub && (await hub.web(text))) return;
             // With a notch the island shows the request; the bar stays away.
             if (op === "voice" && islandListens()) return listenOnIsland();
             if (op === "send" && (islandReady() || directOpen(text))) {

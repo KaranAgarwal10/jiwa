@@ -124,17 +124,23 @@ function indexStoreApps(rows) {
   return index;
 }
 let loading,
-  refreshed = 0;
+  refreshed = 0,
+  lastAttempt = 0;
 function loadStoreApps() {
   if (loading) return loading;
-  refreshed = Date.now();
-  loading = readApplications().finally(() => {
-    loading = null;
-  });
+  lastAttempt = Date.now();
+  loading = readApplications()
+    .then((ok) => {
+      if (ok) refreshed = Date.now();
+    })
+    .finally(() => {
+      loading = null;
+    });
   return loading;
 }
 function refreshApplications() {
-  if (Date.now() - refreshed > 60000) void loadStoreApps();
+  if (Date.now() - refreshed > 60000 && Date.now() - lastAttempt > 5000)
+    void loadStoreApps();
 }
 function readApplications() {
   const {
@@ -186,14 +192,26 @@ ConvertTo-Json -InputObject @($rows) -Compress`,
         },
       },
       (err, data) => {
-        if (!err)
-          try {
-            const rows = JSON.parse(data);
-            const installed = indexDesktopApps(rows);
-            storeApps = indexStoreApps(rows);
-            desktopApps = installed;
-          } catch {}
-        resolve();
+        if (err) {
+          console.warn(
+            "windows-apps: failed to read AppsFolder:",
+            err.message || err,
+          );
+          return resolve(false);
+        }
+        try {
+          const rows = JSON.parse(data);
+          const installed = indexDesktopApps(rows);
+          storeApps = indexStoreApps(rows);
+          desktopApps = installed;
+          return resolve(true);
+        } catch (parseErr) {
+          console.warn(
+            "windows-apps: failed to parse AppsFolder:",
+            parseErr.message || parseErr,
+          );
+          return resolve(false);
+        }
       },
     );
   });
@@ -279,7 +297,7 @@ async function openWindowsApp(
       typeof browserURL !== "string" ||
       !(
         browserURL === "about:blank" ||
-        /^https:\/\/[a-z0-9.-]+\/[a-z0-9./_-]*$/i.test(browserURL)
+        /^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9./_-]*)?$/i.test(browserURL)
       )
     )
       throw Error("Invalid browser workspace.");

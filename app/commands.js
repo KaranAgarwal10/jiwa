@@ -1,5 +1,5 @@
 const { quickCommand } = require("./languages");
-const { splitCommand } = require("./jiwa-commands");
+const { splitCommand, prefix } = require("./jiwa-commands");
 const { shortcut } = require("./shortcuts");
 const { tabCommand, validateTab } = require("./browser-tabs");
 const { windowsApps, isWindowsApp } = require("./windows-apps");
@@ -182,7 +182,7 @@ function normalizeShortcut(value) {
 // Workflows also accept these prefixes but their values are case-sensitive.
 function withoutCommandPrefix(input) {
   return input
-    .replace(/^(?:hey,?\s+)?(?:open\s*sky|jiwa),?\s+/i, "")
+    .replace(prefix, "")
     .replace(/^(?:please,?\s+)?(?:can|could)\s+you\s+/i, "")
     .replace(/^please,?\s+/i, "");
 }

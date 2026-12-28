@@ -2,7 +2,13 @@
 
 Summary of published releases for **Jiwa**. Full notes live in [`releases/`](https://github.com/KaranAgarwal10/jiwa/tree/main/releases).
 
-## [v0.9.7](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.7.md) *(Latest)*
+## [v0.9.8](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.8.md) *(Latest)*
+Fixes post-wake action execution after saying **“Hey Jiwa”** so spoken commands like **“open Google”** execute smoothly instead of silently stalling.
+- **Post-wake command routing:** Added `"open google"` (`"google kholo"`, `"google khol do"`) to `app/wake.json`, updated `Listener.doubt()` in `app/wake.js` to honor the 30s awake window, routed all `web()`-matching wake commands immediately in `app/jiwa.js`, wired `hub.web(text)` into `dispatch("send", text)` in `app/main.js`, and added direct `open` / `search()` fallbacks in `spokenDesktop()` and `workflow()`.
+- **AI & voice reliability:** Added `localLaunch()` verbal-only fallback in `app/gemini.js`, guarded empty `input_image` frames and logged turn mismatches in `app/realtime.js`, and unified punctuation-tolerant wake prefix stripping and transcript normalization across `app/jiwa-commands.js`, `app/commands.js`, `app/desktop-voice.js`, and `app/browser-voice.js`.
+- **Windows diagnostics & app lookup:** Spawned `dictate.ps1` with `-ExecutionPolicy Bypass`, captured `stderr`/exit codes, handled empty Windows speech recognizers cleanly with `LOW_CONFIDENCE` diagnostics, surfaced unrecognized wake phrases while awake, allowed bare `https://` origins with a 5s retry cooldown in `app/windows-apps.js`, and fixed optional chaining on `process?.id?.toLowerCase()` in `app/desktop-state.js`.
+
+## [v0.9.7](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.7.md)
 Fixes Windows post-minimize **Permission denied / Access denied** errors and intermittent **“Hey Jiwa”** wake-word failures.
 - **Post-minimize permission denied fix (Windows):** Added `sessionPermissionAllowed()` in `app/permissions.js` and updated `setPermissionRequestHandler` / `setPermissionCheckHandler` in `app/main.js` to allow `display-capture` strictly for the `bar` main frame, `clipboard-sanitized-write` for app main frames, and `media` for `audio`, omitted, or `unknown` `mediaType`, while continuing to deny explicit `video` media, unknown permissions, and non-app/subframe callers and preserving minimize-everything behavior.
 - **“Hey Jiwa” wake-word reliability (Windows):** Hardened `app/wake.ps1` (missing-recognizer guard, `SetInputToDefaultAudioDevice()` retries, `Recognize()` `try/catch` with audio reattach), exported retry/resume helpers in `app/wake.js`, and added `scheduleWakeResume(...)`, 2500ms `startLive` fallback resume, bounded `stderr` logging, exponential backoff retry, and clean `wakeMode` resets in `app/jiwa.js`.
