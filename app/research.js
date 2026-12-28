@@ -45,7 +45,7 @@ async function read(source, query, signal, request) {
     redirect: "error",
     credentials: "omit",
     headers: {
-      "User-Agent": `JiwaDesktop/${version} (https://github.com/AryaBandhu/jiwa)`,
+      "User-Agent": `JiwaDesktop/${version} (https://github.com/KaranAgarwal10/jiwa)`,
     },
   });
   if (!res.ok || !res.body) throw Error("Source unavailable");

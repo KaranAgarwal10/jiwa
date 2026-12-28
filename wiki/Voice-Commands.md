@@ -28,7 +28,7 @@ You can also say quick local wake commands directly:
 | --- | --- | --- |
 | **Launch apps** | *"Notepad kholo"*, *"Calculator khol do"*, *"Chrome kholo"*, *"VS Code open karo"* | Opens the app (or brings an existing window forward). Supports Hindi names like `नोटपैड`, `कैलकुलेटर`, `क्रोम`, `पेंट`, `वीएस कोड`, `कमांड प्रॉम्प्ट`, `टर्मिनल`, `एंड्रॉयड स्टूडियो`. |
 | **Browse & search** | *"Naye tab mein YouTube kholo"*, *"YouTube pe jazz search karo"*, *"Google par weather search karo"*, *"Search coffee on Maps"* | Opens allowlisted sites (`youtube.com`, `google.com`) or searches in a new/active browser tab. |
-| **YouTube channels** | *"YouTube kholo aur yashudeveloper ka channel dikhao"* | Runs a channel-filtered YouTube search (`sp=EgIQAg%253D%253D`). |
+| **YouTube channels** | *"YouTube kholo aur karanagarwal10 ka channel dikhao"* | Runs a channel-filtered YouTube search (`sp=EgIQAg%253D%253D`). |
 | **Scroll** | *"Thoda sa page neeche kar do"*, *"Aadha page neeche scroll karo"*, *"Scroll up two pages"*, *"neeche scroll karo"* | Estimates scroll distance from the window size. Follow up with *"Thoda aur"* within 15 s. |
 | **Typing / dictation** | *"Jiwa, likho Hello"*, *"लिखो नमस्ते"*, *"type meeting at ten"* | Types text literally (never splits chained joiners inside dictation). |
 | **Tabs** | *"agla tab"*, *"pichla tab"*, *"naya tab"*, *"Close the second tab"*, *"Reload"* | Switches, opens, closes, or reloads browser tabs. |
