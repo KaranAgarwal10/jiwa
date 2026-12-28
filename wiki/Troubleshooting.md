@@ -11,7 +11,12 @@
 - Open **Voice** and confirm **Enable “Hey Jiwa”** is active and you selected **Start AI voice after wake** (or **Local commands**).
 - Note that **“Hey Jiwa”** and Windows local dictation use the **Windows default recording device** — check Windows Sound Settings if you use a headset mic.
 - If a packaged build fails to wake, ensure `app.asar.unpacked/app/wake.json`, `wake.ps1`, `dictate.ps1`, and `speak.ps1` exist (validated automatically in v0.9.4+ builds).
+- In **v0.9.7+**, Jiwa automatically retries transient Windows speech/audio-device errors (with backoff) and resumes listening if voice startup aborts after minimizing.
 - Wait for the **Listening** state before speaking a multi-word request, or say a supported one-shot command like *"Hey Jiwa, open Chrome"*.
+
+## “Permission Denied” After Minimizing on Startup (Windows)
+
+- Fixed in **v0.9.7**: an earlier regression blocked `display-capture` and `media` checks with `mediaType: "unknown"` in Electron's session permission handlers right after minimizing the dashboard to start voice/capture. Update to `v0.9.7` or later.
 
 ## Microphone Open but Silent / No Audio Detected
 

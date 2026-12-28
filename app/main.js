@@ -102,7 +102,12 @@ const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { Updates } = require("./updates");
-const { permissions, requestMicrophone, OldAccess } = require("./permissions");
+const {
+  permissions,
+  requestMicrophone,
+  OldAccess,
+  sessionPermissionAllowed,
+} = require("./permissions");
 const { compact, BarBounds } = require("./bar-bounds");
 const { Visibility, watchActiveWindow } = require("./visibility");
 const {
@@ -4380,8 +4385,11 @@ else
         onboarded: true,
         reviewMode: config.reviewMode || "never",
       };
-    const isAppWindowMainFrame = (webContents, details = {}) => {
-      if (details.isMainFrame === false) return false;
+    const isBarMainFrame = (webContents, details) =>
+      details?.isMainFrame !== false &&
+      Boolean(bar && !bar.isDestroyed() && webContents === bar.webContents);
+    const isAppWindowMainFrame = (webContents, details) => {
+      if (details?.isMainFrame === false) return false;
       const fromBar =
         bar && !bar.isDestroyed() && webContents === bar.webContents;
       const fromHub =
@@ -4394,33 +4402,21 @@ else
         webContents === setup.window.webContents;
       return Boolean(fromBar || fromHub || fromSetup);
     };
-    const isAudioMediaAllowed = (webContents, details = {}) => {
-      if (!isAppWindowMainFrame(webContents, details)) return false;
-      if (
-        Array.isArray(details.mediaTypes) &&
-        details.mediaTypes.some((type) => type !== "audio")
-      )
-        return false;
-      if (details.mediaType && details.mediaType !== "audio") return false;
-      return true;
-    };
+    const isSessionAllowed = (webContents, permission, details) =>
+      sessionPermissionAllowed(permission, {
+        isAppMainFrame: isAppWindowMainFrame(webContents, details),
+        isBarMainFrame: isBarMainFrame(webContents, details),
+        mediaType: details?.mediaType,
+        mediaTypes: details?.mediaTypes,
+      });
     session.defaultSession.setPermissionRequestHandler(
       (webContents, permission, callback, details) => {
-        if (permission === "media")
-          return callback(isAudioMediaAllowed(webContents, details));
-        if (permission === "clipboard-sanitized-write")
-          return callback(isAppWindowMainFrame(webContents, details));
-        callback(false);
+        callback(isSessionAllowed(webContents, permission, details));
       },
     );
     session.defaultSession.setPermissionCheckHandler(
-      (webContents, permission, _requestingOrigin, details) => {
-        if (permission === "media")
-          return isAudioMediaAllowed(webContents, details);
-        if (permission === "clipboard-sanitized-write")
-          return isAppWindowMainFrame(webContents, details);
-        return false;
-      },
+      (webContents, permission, _requestingOrigin, details) =>
+        isSessionAllowed(webContents, permission, details),
     );
     session.defaultSession.setDisplayMediaRequestHandler(
       async (req, callback) => {

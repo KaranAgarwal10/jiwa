@@ -137,4 +137,28 @@ class OldAccess {
     }
   }
 }
-module.exports = { permissions, requestMicrophone, OldAccess };
+function sessionPermissionAllowed(
+  permission,
+  {
+    isAppMainFrame = false,
+    isBarMainFrame = false,
+    mediaType,
+    mediaTypes,
+  } = {},
+) {
+  if (!isAppMainFrame) return false;
+  if (permission === "clipboard-sanitized-write") return true;
+  if (permission === "display-capture") return Boolean(isBarMainFrame);
+  if (permission === "media") {
+    if (Array.isArray(mediaTypes))
+      return mediaTypes.every((type) => type === "audio");
+    return !mediaType || mediaType === "audio" || mediaType === "unknown";
+  }
+  return false;
+}
+module.exports = {
+  permissions,
+  requestMicrophone,
+  OldAccess,
+  sessionPermissionAllowed,
+};

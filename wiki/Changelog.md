@@ -2,7 +2,13 @@
 
 Summary of published releases for **Jiwa**. Full notes live in [`releases/`](https://github.com/KaranAgarwal10/jiwa/tree/main/releases).
 
-## [v0.9.6](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.6.md) *(Latest)*
+## [v0.9.7](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.7.md) *(Latest)*
+Fixes Windows post-minimize **Permission denied / Access denied** errors and intermittent **“Hey Jiwa”** wake-word failures.
+- **Post-minimize permission denied fix (Windows):** Added `sessionPermissionAllowed()` in `app/permissions.js` and updated `setPermissionRequestHandler` / `setPermissionCheckHandler` in `app/main.js` to allow `display-capture` strictly for the `bar` main frame, `clipboard-sanitized-write` for app main frames, and `media` for `audio`, omitted, or `unknown` `mediaType`, while continuing to deny explicit `video` media, unknown permissions, and non-app/subframe callers and preserving minimize-everything behavior.
+- **“Hey Jiwa” wake-word reliability (Windows):** Hardened `app/wake.ps1` (missing-recognizer guard, `SetInputToDefaultAudioDevice()` retries, `Recognize()` `try/catch` with audio reattach), exported retry/resume helpers in `app/wake.js`, and added `scheduleWakeResume(...)`, 2500ms `startLive` fallback resume, bounded `stderr` logging, exponential backoff retry, and clean `wakeMode` resets in `app/jiwa.js`.
+- **Tests & docs:** Added `test/permissions.test.js`, extended `test/wake.test.js`, and updated `README.md`, `wiki/Home.md`, `wiki/Changelog.md`, and `wiki/Troubleshooting.md`.
+
+## [v0.9.6](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.6.md)
 Adds Windows background focus mode and mandatory Gmail draft recipient review before sending.
 - **Keep focus on Windows:** Added `win32` background prefix parsing (`in the background`, `background mein/me`, `बैकग्राउंड में`) in `app/task-plan.js` for named window operations, paired with no-activate Win32 flags (`SW_SHOWMINNOACTIVE`, `SW_SHOWNOACTIVATE`, `SWP_NOACTIVATE | SWP_NOZORDER`) and skipped mouse-drag fallback in `app/window-control.js` and `app/main.js`.
 - **Review a Gmail draft on Windows:** Added `app/gmail-review.js` (`isSendEmailCommand`, `extractDraftRecipients`, `gmailSendReview`), routed Windows send-email commands to `gmail_review` with `requireConfirmation: true`, displayed `Check recipients: ...` in `app/controls/question.js`, and enforced separate manual confirmation in `app/controls/guard.js` even in `"never"` review mode.

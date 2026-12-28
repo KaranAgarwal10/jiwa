@@ -40,4 +40,33 @@ class Listener {
     if (prefix && command) return command;
   }
 }
-module.exports = { Listener };
+const WAKE_MAX_RETRIES = 3;
+const WAKE_RESUME_RETRIES = 6;
+
+function wakeRetryDelay(attempt) {
+  if (!Number.isInteger(attempt) || attempt < 0 || attempt >= WAKE_MAX_RETRIES)
+    return null;
+  return 1000 * Math.pow(2, attempt);
+}
+
+function canResumeWake(s) {
+  return Boolean(
+    s &&
+      s.wakeMode &&
+      !s.hasListener &&
+      !s.destroyed &&
+      !s.voice &&
+      !s.active &&
+      !s.dictation &&
+      !s.openingPage &&
+      !s.pending,
+  );
+}
+
+module.exports = {
+  Listener,
+  WAKE_MAX_RETRIES,
+  WAKE_RESUME_RETRIES,
+  wakeRetryDelay,
+  canResumeWake,
+};

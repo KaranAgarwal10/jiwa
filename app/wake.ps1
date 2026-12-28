@@ -4,7 +4,11 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Speech
 $culture=[Globalization.CultureInfo]::GetCultureInfo('en-US')
 $installed=[System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()
-if($installed -and -not ($installed | Where-Object { $_.Culture.Name -eq $culture.Name })){
+if(-not $installed -or $installed.Count -eq 0){
+  [Console]::Error.WriteLine('No Windows speech recognizer is installed.')
+  exit 2
+}
+if(-not ($installed | Where-Object { $_.Culture.Name -eq $culture.Name })){
   $culture=$installed[0].Culture
 }
 $engine=[System.Speech.Recognition.SpeechRecognitionEngine]::new($culture)
@@ -44,12 +48,35 @@ try {
    } finally {$voice.Dispose()}
    exit
  }
- $engine.SetInputToDefaultAudioDevice()
+ $attached=$false
+ for($attempt=1; $attempt -le 4; $attempt++){
+   try {
+     $engine.SetInputToDefaultAudioDevice()
+     $attached=$true
+     break
+   } catch {
+     [Console]::Error.WriteLine("Audio input error ($attempt/4): $($_.Exception.Message)")
+     if($attempt -lt 4){Start-Sleep -Milliseconds 400}
+   }
+ }
+ if(-not $attached){exit 3}
  [Console]::WriteLine('READY')
+ $failures=0
  while($true){
-   $r=$engine.Recognize([TimeSpan]::FromSeconds(5))
-   # Sure enough to act at 0.85. Between 0.76 and 0.85 Jiwa only asks again.
-   if($null -ne $r -and $r.Confidence -ge 0.85){[Console]::WriteLine('HEARD '+$r.Text)}
-   elseif($null -ne $r -and $r.Confidence -ge 0.76){[Console]::WriteLine('UNSURE '+$r.Text)}
+   try {
+     $r=$engine.Recognize([TimeSpan]::FromSeconds(5))
+     $failures=0
+     # Sure enough to act at 0.85. Between 0.76 and 0.85 Jiwa only asks again.
+     if($null -ne $r -and $r.Confidence -ge 0.85){[Console]::WriteLine('HEARD '+$r.Text)}
+     elseif($null -ne $r -and $r.Confidence -ge 0.76){[Console]::WriteLine('UNSURE '+$r.Text)}
+   } catch {
+     $failures++
+     [Console]::Error.WriteLine("Recognize error ($failures/5): $($_.Exception.Message)")
+     if($failures -ge 5){exit 4}
+     Start-Sleep -Milliseconds 400
+     try { $engine.SetInputToDefaultAudioDevice() } catch {
+       [Console]::Error.WriteLine("Audio reattach error: $($_.Exception.Message)")
+     }
+   }
  }
 } finally {$engine.Dispose()}

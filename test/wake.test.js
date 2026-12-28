@@ -50,3 +50,42 @@ test("Hi Jiwa and Hello Jiwa wake Jiwa too", () => {
   assert.equal(listener.hear("Hi Jiwa", 0), "wake");
   assert.equal(listener.hear("hello jiwa open notepad", 1), "open notepad");
 });
+
+test("wakeRetryDelay applies bounded exponential backoff", () => {
+  const { WAKE_MAX_RETRIES, wakeRetryDelay } = require("../app/wake");
+  assert.equal(WAKE_MAX_RETRIES, 3);
+  assert.equal(wakeRetryDelay(0), 1000);
+  assert.equal(wakeRetryDelay(1), 2000);
+  assert.equal(wakeRetryDelay(2), 4000);
+  assert.equal(wakeRetryDelay(3), null);
+  assert.equal(wakeRetryDelay(-1), null);
+  assert.equal(wakeRetryDelay(0.5), null);
+});
+
+test("canResumeWake only allows resume when wake is wanted and idle", () => {
+  const { canResumeWake } = require("../app/wake");
+  const base = {
+    wakeMode: "live",
+    hasListener: false,
+    destroyed: false,
+    voice: false,
+    active: false,
+    dictation: false,
+    openingPage: false,
+    pending: false,
+  };
+  assert.equal(canResumeWake(base), true);
+  assert.equal(canResumeWake({ ...base, wakeMode: "local" }), true);
+  for (const [k, v] of [
+    ["wakeMode", null],
+    ["hasListener", true],
+    ["destroyed", true],
+    ["voice", true],
+    ["active", true],
+    ["dictation", true],
+    ["openingPage", true],
+    ["pending", true],
+  ]) {
+    assert.equal(canResumeWake({ ...base, [k]: v }), false, `blocked by ${k}`);
+  }
+});

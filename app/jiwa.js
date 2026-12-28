@@ -95,6 +95,7 @@ function start(adapter) {
     wakeMode = null,
     idle,
     wakeTimer,
+    wakeRetries = 0,
     dictationTimer,
     pending = false;
   const state = () => ({
@@ -115,6 +116,43 @@ function start(adapter) {
     chimed = now;
     pulse.webContents.send("jiwa:chime", kind);
   }
+  const {
+    Listener,
+    WAKE_RESUME_RETRIES,
+    wakeRetryDelay,
+    canResumeWake,
+  } = require("./wake");
+  function scheduleWakeResume(
+    delayMs = 900,
+    retries = WAKE_RESUME_RETRIES,
+    expectedMode = wakeMode,
+  ) {
+    if (!wakeMode || (expectedMode && wakeMode !== expectedMode)) return;
+    if (listener || w.isDestroyed()) return;
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(() => {
+      wakeTimer = null;
+      if (!wakeMode || (expectedMode && wakeMode !== expectedMode)) return;
+      if (listener || w.isDestroyed()) return;
+      const st = adapter.state();
+      if (
+        canResumeWake({
+          wakeMode,
+          hasListener: Boolean(listener),
+          destroyed: w.isDestroyed(),
+          voice: st.voice,
+          active: st.active,
+          dictation: Boolean(dictation),
+          openingPage: Boolean(openingPage),
+          pending,
+        })
+      ) {
+        enableWake(wakeMode === "live");
+      } else if (retries > 0 && !st.voice && !st.active) {
+        scheduleWakeResume(700, retries - 1, expectedMode);
+      }
+    }, delayMs);
+  }
   function disableWake() {
     clearTimeout(idle);
     clearTimeout(wakeTimer);
@@ -125,15 +163,15 @@ function start(adapter) {
       listener = null;
     }
   }
-  function enableWake(cloud) {
+  function enableWake(cloud, { isRetry = false } = {}) {
     disableWake();
+    if (!isRetry) wakeRetries = 0;
     const ps = powershell();
     if (!ps) {
       notify("error", "Windows PowerShell is unavailable.");
       return;
     }
     wakeMode = cloud ? "live" : "local";
-    const { Listener } = require("./wake");
     const session = new Listener();
     const { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH } =
       process.env;
@@ -143,23 +181,67 @@ function start(adapter) {
       {
         env: { SystemRoot, APPDATA, LOCALAPPDATA, USERPROFILE, TEMP, PATH },
         windowsHide: true,
-        stdio: ["ignore", "pipe", "ignore"],
+        stdio: ["ignore", "pipe", "pipe"],
       },
     ));
+    let stderrBuf = "";
+    let settled = false;
+    child.stderr?.on("data", (chunk) => {
+      if (stderrBuf.length < 600) stderrBuf += String(chunk);
+    });
     wakeState = "starting";
     notify("wake", "Starting local speech recognition");
     const rl = require("node:readline").createInterface({
       input: child.stdout,
     });
     const failed = () => {
+      if (settled) return;
+      settled = true;
       rl.close();
-      if (listener === child) {
-        disableWake();
-        notify(
-          "error",
-          "Check microphone permission and Windows English (US) speech.",
-        );
+      if (listener !== child) return;
+      disableWake();
+      const detail = stderrBuf.trim().slice(0, 240);
+      if (detail) console.warn("[jiwa:wake]", detail);
+      const st = adapter.state();
+      const retryMs = wakeRetryDelay(wakeRetries);
+      if (
+        wakeMode &&
+        retryMs !== null &&
+        !w.isDestroyed() &&
+        !st.voice &&
+        !st.active &&
+        !dictation
+      ) {
+        wakeRetries++;
+        wakeState = "starting";
+        notify("wake", "Speech listener interrupted. Retrying…");
+        const mode = wakeMode;
+        wakeTimer = setTimeout(() => {
+          wakeTimer = null;
+          if (wakeMode !== mode || listener || w.isDestroyed()) return;
+          const nowState = adapter.state();
+          if (
+            canResumeWake({
+              wakeMode,
+              hasListener: Boolean(listener),
+              destroyed: w.isDestroyed(),
+              voice: nowState.voice,
+              active: nowState.active,
+              dictation: Boolean(dictation),
+              openingPage: Boolean(openingPage),
+              pending,
+            })
+          )
+            enableWake(wakeMode === "live", { isRetry: true });
+        }, retryMs);
+        return;
       }
+      wakeMode = null;
+      wakeRetries = 0;
+      notify(
+        "error",
+        "Check microphone permission and Windows English (US) speech.",
+      );
     };
     child.on("error", failed);
     child.on("exit", failed);
@@ -174,6 +256,7 @@ function start(adapter) {
           );
         };
         if (line === "READY") {
+          wakeRetries = 0;
           standby();
           return;
         }
@@ -270,6 +353,7 @@ function start(adapter) {
             startLive ? "voice" : "send",
             startLive ? "" : cmd,
           );
+          if (startLive) scheduleWakeResume(2500, WAKE_RESUME_RETRIES, wakeMode);
         } catch {
           notify("error", "Command interrupted");
           if (
@@ -381,29 +465,29 @@ function start(adapter) {
   pulse.loadFile(path.join(__dirname, "pulse.html")).catch(() => {});
   w.on("restore", () => pulse.isDestroyed() || pulse.hide());
   const notify = (kind, text = "") => {
-    if (kind === "voice" || kind === "stop") disableWake();
+    if (kind === "stop") {
+      wakeMode = null;
+      wakeRetries = 0;
+      disableWake();
+    } else if (kind === "voice") {
+      disableWake();
+    }
     if (kind === "voice") chime("on");
     if (kind === "mute" || kind === "unmute") chime(kind);
     if (kind === "ended") {
       chime("off");
       // Hands-free: listen for Hey Jiwa again once the AI voice session ends.
-      if (wakeMode && !listener && !w.isDestroyed()) {
-        clearTimeout(wakeTimer);
-        wakeTimer = setTimeout(() => {
-          wakeTimer = null;
-          if (
-            wakeMode &&
-            !listener &&
-            !w.isDestroyed() &&
-            !adapter.state().voice &&
-            !adapter.state().active &&
-            !dictation &&
-            !openingPage &&
-            !pending
-          )
-            enableWake(wakeMode === "live");
-        }, 900);
-      }
+      scheduleWakeResume(900);
+    } else if (
+      (kind === "paused" || kind === "error") &&
+      wakeMode === "live" &&
+      !listener &&
+      !w.isDestroyed() &&
+      !adapter.state().voice &&
+      !adapter.state().active &&
+      !dictation
+    ) {
+      scheduleWakeResume(900);
     }
     if (!w.isDestroyed())
       w.webContents.send("jiwa:event", { kind, text, ...state() });
@@ -452,6 +536,7 @@ function start(adapter) {
   };
   function halt() {
     wakeMode = null;
+    wakeRetries = 0;
     expires = 0;
     disableWake();
     generation++;
@@ -522,11 +607,12 @@ function start(adapter) {
           if (
             !w.isDestroyed() &&
             !listener &&
-            !adapter.state().active &&
             resumeToken === generation &&
             wakeMode
-          )
-            enableWake(wakeMode === "live");
+          ) {
+            if (!adapter.state().active) enableWake(wakeMode === "live");
+            else scheduleWakeResume(500);
+          }
           return;
         }
         if (text) w.webContents.send("jiwa:transcript", text.slice(0, 5000));
