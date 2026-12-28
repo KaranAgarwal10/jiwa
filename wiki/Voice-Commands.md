@@ -67,6 +67,7 @@ Turn on **Voice → Smart mouse** (on by default).
 ## Window Management & Multi-Display Layouts
 
 - **Position & control:** *"Chrome ko left side mein laga do"*, *"Chrome minimize karo"*, *"Chrome band kar de"*, *"Saari windows minimize kar do"*.
+- **Keep focus on Windows:** *"In the background, snap Notepad left and minimize Chrome."* (also *"Background mein Notepad left laga do"* / *"बैकग्राउंड में..."*) — moves and minimizes named windows without stealing foreground focus.
 - **Side by side:** *"Chrome aur Notepad side by side laga do"*, *"Safari and TextEdit side by side"*, *"Dono ko side by side laga do"*.
 - **Grids (2–9 windows):** *"Open six browser windows on display 2"*, *"Open YouTube, Gmail and Maps in a grid"*, *"Open Gmail in Edge and Maps in Brave"*.
 - **Swap & undo:** *"Swap sides"*, *"Swap Gmail and Maps"*, *"Move Gmail to bottom left"*, *"Undo layout"* / *"Pichla layout wapas lao"*.
@@ -81,6 +82,7 @@ Display `1` is primary; additional displays are numbered left-to-right, then top
   - *"Screenshot yahan save karo"* → opens folder picker
 - **Select & attach file:** Use **Connections → Choose file** (or voice `select_file`). Jiwa tracks one regular file in memory (verified by device/inode/size/mtime/ctime).
 - **Attach in Gmail:** *"Screenshot lo, is Gmail draft mein attach karo aur send karo."* On Windows, `attach_file` interacts only with the verified native browser **Open** dialog (`#32770`). On macOS or custom web pickers, select the file manually.
+- **Review before sending (Windows):** Say *"Send this email"* (or *"ye email bhej do"*, *"यह ईमेल भेज दो"*). Jiwa routes the request to `gmail_review`, surfaces recipients (`Check recipients: ...`), and always requires a separate manual confirmation even in hands-free mode.
 
 ## Routines, Memory, Reminders & Research
 

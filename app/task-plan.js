@@ -4,6 +4,7 @@ const { workspace } = require("./workspace");
 const { semantic } = require("./evidence");
 const { tabContext, destination, mapSearch } = require("./browser-voice");
 const { calculation } = require("./voice-math");
+const { isSendEmailCommand } = require("./gmail-review");
 
 const ordinalWords = [
   "first|1st|pehla|pehle|पहला|पहले",
@@ -133,13 +134,25 @@ function planRequest(input, platform = process.platform) {
     /[\r\n]/u.test(input.trim())
   )
     return;
-  const text = clean(input);
+  const rawText = clean(input);
   if (
-    !text ||
-    declinedAction(text) ||
-    /^(?:type|write|dictate|likho|लिखो) |["“”\n]/u.test(text)
+    !rawText ||
+    declinedAction(rawText) ||
+    /^(?:type|write|dictate|likho|लिखो) |["“”\n]/u.test(rawText)
   )
     return;
+  const bg =
+    platform === "win32" &&
+    /^(?:in (?:the )?background|background (?:mein|me)|बैकग्राउंड में)[, ]+(.+)$/u.exec(
+      rawText,
+    );
+  const text = bg ? bg[1].trim() : rawText;
+  if (platform === "win32" && !bg && isSendEmailCommand(text))
+    return {
+      kind: "gmail_review",
+      action: "send_email",
+      requireConfirmation: true,
+    };
   const scope = tabContext(text);
   const tab = scope && tabTask(text, platform, scope);
   if (tab) return tab;
@@ -205,6 +218,34 @@ function planRequest(input, platform = process.platform) {
     return { kind: "resume" };
   const divider =
     /(?:,?\s+(?:and then|then|aur phir|aur fir|phir|fir|uske baad|iske baad|उसके बाद|और फिर|फिर)\s+|;\s*)/u;
+  if (bg) {
+    const bgWindowOps = new Set([
+      "snap_left",
+      "snap_right",
+      "minimize_window",
+      "restore_window",
+      "maximize_window",
+    ]);
+    const markBg = (t) =>
+      t?.kind === "local" &&
+      bgWindowOps.has(t.step?.action) &&
+      t.step?.text &&
+      t.step.text !== "active"
+        ? { ...t, background: true, step: { ...t.step, background: true } }
+        : null;
+    const bgParts = text.split(divider.test(text) ? divider : join);
+    if (bgParts.length === 1) {
+      const single = markBg(part(text, platform));
+      return single || undefined;
+    }
+    if (bgParts.some((p) => !p.trim())) return;
+    const bgSteps = bgParts.map((p) => markBg(part(p.trim(), platform)));
+    if (bgSteps.every(Boolean)) {
+      const built = build(bgSteps);
+      return built.kind === "plan" ? { ...built, background: true } : built;
+    }
+    return;
+  }
   if (!divider.test(text)) {
     const direct =
       workspace(text, platform) ||
@@ -244,12 +285,16 @@ function build(steps) {
   return { kind: "plan", steps };
 }
 function heading(task) {
+  if (task.kind === "gmail_review") return "Review Gmail draft";
   if (task.kind === "local")
     return (
-      task.step.action.replaceAll("_", " ") +
-      " " +
-      (task.step.text || "")
-    ).trim();
+      (task.background ? "Background · " : "") +
+      (
+        task.step.action.replaceAll("_", " ") +
+        " " +
+        (task.step.text || "")
+      ).trim()
+    );
   if (task.kind === "target")
     return task.gesture.replace("_", " ") + " · " + task.label;
   if (task.kind === "browser_control")

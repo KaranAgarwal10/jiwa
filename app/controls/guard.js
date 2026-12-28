@@ -132,8 +132,9 @@ class Guard {
     const mode = this.reviewMode();
     // Hands-free: the person already allowed everything they ask for,
     // sends included. Nothing waits for a click on Allow.
-    if (mode === "never") return false;
-    if (kind === "send" || step.effect === "send") return true;
+    if (mode === "never" && !step.requireConfirmation) return false;
+    if (kind === "send" || step.effect === "send" || step.action === "send_email")
+      return true;
     // A numbered selection is chosen locally from a badge, so it always gets
     // the preview and one-time approval promised in SECURITY.md.
     if (item?.number != null) return true;

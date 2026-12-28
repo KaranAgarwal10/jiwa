@@ -46,7 +46,7 @@ const verbs = {
   right_click: "Right-click “{name}”?",
 };
 function question(
-  { step, item, kind, app, words = "", hand },
+  { step, item, kind, app, words = "", hand, recipients },
   tr,
   { voice = false, keys = "", platform = process.platform } = {},
 ) {
@@ -111,8 +111,15 @@ function question(
     no = "Keep it";
   } else if (kind === "send") {
     title = tr("Send this?");
+    const recipientLine =
+      Array.isArray(recipients) && recipients.length
+        ? tr("Check recipients: {recipients}", {
+            recipients: recipients.map(visible).join(", "),
+          }) + "\n"
+        : "";
     details =
-      words && action !== "type" ? "“" + visible(words) + "”" : effect();
+      recipientLine +
+      (words && action !== "type" ? "“" + visible(words) + "”" : effect());
     if (words && action !== "type") details += "\n" + effect();
     no = "Don’t send";
   } else if (kind === "run") {

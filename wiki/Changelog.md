@@ -2,7 +2,13 @@
 
 Summary of published releases for **Jiwa**. Full notes live in [`releases/`](https://github.com/KaranAgarwal10/jiwa/tree/main/releases).
 
-## [v0.9.5](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.5.md) *(Latest)*
+## [v0.9.6](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.6.md) *(Latest)*
+Adds Windows background focus mode and mandatory Gmail draft recipient review before sending.
+- **Keep focus on Windows:** Added `win32` background prefix parsing (`in the background`, `background mein/me`, `बैकग्राउंड में`) in `app/task-plan.js` for named window operations, paired with no-activate Win32 flags (`SW_SHOWMINNOACTIVE`, `SW_SHOWNOACTIVATE`, `SWP_NOACTIVATE | SWP_NOZORDER`) and skipped mouse-drag fallback in `app/window-control.js` and `app/main.js`.
+- **Review a Gmail draft on Windows:** Added `app/gmail-review.js` (`isSendEmailCommand`, `extractDraftRecipients`, `gmailSendReview`), routed Windows send-email commands to `gmail_review` with `requireConfirmation: true`, displayed `Check recipients: ...` in `app/controls/question.js`, and enforced separate manual confirmation in `app/controls/guard.js` even in `"never"` review mode.
+- **Tests & docs:** Added `test/background-and-gmail-review.test.js` and updated `README.md`, `wiki/Home.md`, `wiki/Changelog.md`, and `wiki/Voice-Commands.md`.
+
+## [v0.9.5](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.5.md)
 Comprehensive audit, bug-fix, security-hardening, UI/accessibility, and release-pipeline update across **162 files** (all verified; effective test suite baseline matched before the v0.9.5 owner/URL alignment).
 - **Security hardening:** Pre-request HTTPS enforcement, `redirect: "error"`, and cached checksum verification in `app/download.js`; `setPermissionRequestHandler`/`setPermissionCheckHandler`, `openLink` host allowlist, `nodeIntegration: false`, `SystemRoot\System32` + `shell: false`, and `record` (`wx`, `0o600`, UUID, cap) in `main.js`; CSP `base-uri 'none'; form-action 'none'` in `bar`/`overlay`/`setup.html`; `codex` `PATH` hijack hardening and case-insensitive provider env stripping; `!app.isPackaged` lab gate in `jiwa.js` and `!app/lab.py` packaging exclusion.
 - **Core, providers & desktop controls:** GNOME `testAccess` frame-after-close, `arm()` try/catch + `unref`, `settings` stale-nav/shortcut race, `presence` bounds/destroy guards, `hotkey` cache, `preload` unsubscribe; `chat-stream` 1 MB JSON cap & choices check, `connections` non-2xx rejection, `openai` `IncompleteResponseError`, `gemini`/`trustedrouter`/`chat-completions` status & stream guards; `guard.js` review & pre-send throw capture, `cost.js` anchored `harmless`/mail `delete`/`ctrl+w/q/c/d/z` rules; `native.js` `CGEvent` null/surrogate-pair guards, `gnome-portal.py` fd/poll/xkb guards, `desktop-state` atomic handle swap, and `island.js` Intel macOS `arm64` guard.

@@ -399,7 +399,8 @@ function windowsBackend() {
       },
     };
   }
-  return (app, op, area) => {
+  return (app, op, area, options = {}) => {
+    const background = !!options.background;
     if (op === "minimize_all") {
       const scope = area;
       const seen = new Set(),
@@ -462,27 +463,34 @@ function windowsBackend() {
           ? "Close requested. Check for a save prompt."
           : "Window closed";
       }
-      const cmd = { minimize_window: 6, maximize_window: 3, restore_window: 9 }[
-        op
-      ];
+      const cmd = {
+        minimize_window: background ? 7 : 6,
+        maximize_window: 3,
+        restore_window: background ? 4 : 9,
+      }[op];
       if (cmd) {
         if (!show(h, cmd)) throw Error("Windows blocked the window change.");
         await wait(280);
+        const minimized = cmd === 6 || cmd === 7;
+        const restored = cmd === 4 || cmd === 9;
         if (
           !same() ||
-          !(cmd === 6
+          !(minimized
             ? iconic(h)
             : cmd === 3
               ? zoomed(h)
-              : !iconic(h) && !zoomed(h))
+              : restored && !iconic(h) && !zoomed(h))
         )
           throw Error("The app did not accept the requested window state.");
-        return (
-          "Window " + { 6: "minimized", 3: "maximized", 9: "restored" }[cmd]
-        );
+        const label = minimized
+          ? "minimized"
+          : cmd === 3
+            ? "maximized"
+            : "restored";
+        return "Window " + label + (background ? " in background" : "");
       }
       if (iconic(h) || zoomed(h)) {
-        show(h, 9);
+        show(h, background ? 4 : 9);
         await wait(260);
         await check();
         if (!same()) throw Error("Window changed. Try again.");
@@ -516,6 +524,7 @@ function windowsBackend() {
       }
       if (
         !atPlacement(actual, fitted) &&
+        !background &&
         (await drag(h, op, full, check, move, foreground))
       ) {
         await wait(300);
@@ -523,8 +532,15 @@ function windowsBackend() {
         fitted = fittedPlacement(op, work, actual);
       }
       if (!same() || !atPlacement(actual, fitted))
-        throw Error("This window could not be positioned on that side.");
-      return op === "snap_left" ? "Window on the left" : "Window on the right";
+        throw Error(
+          background
+            ? "Could not position window in the background."
+            : "This window could not be positioned on that side.",
+        );
+      return (
+        (op === "snap_left" ? "Window on the left" : "Window on the right") +
+        (background ? " in background" : "")
+      );
     };
   };
 }
@@ -581,12 +597,12 @@ async function layoutWindow(name, platform = process.platform, group = false) {
   }
   throw Error("Choose a supported desktop app.");
 }
-function planWindow(app, op, area, platform = process.platform) {
+function planWindow(app, op, area, platform = process.platform, options = {}) {
   app = windowTarget(app, platform);
   if (!app || !operations.includes(op))
     throw Error("Unsupported window command");
   if (platform === "win32")
-    return (windows ??= windowsBackend())(app, op, area);
+    return (windows ??= windowsBackend())(app, op, area, options);
   if (platform !== "darwin")
     throw Error("Window commands require Windows or macOS.");
   return async (check) => {

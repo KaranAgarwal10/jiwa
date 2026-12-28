@@ -2297,6 +2297,8 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
             process.platform === "win32"
               ? screen.dipToScreenRect(null, primary().workArea)
               : primary().workArea,
+            process.platform,
+            { background: !!s.background },
           )
         : null;
       // An approval can move the pointer away from the intended click.

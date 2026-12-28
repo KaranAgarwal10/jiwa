@@ -6,7 +6,7 @@
 
 Control your Windows PC or Mac by voice in **Hindi, English, or Hinglish**.
 
-[![Latest Release](https://img.shields.io/badge/release-v0.9.5-5365bc?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases/tag/v0.9.5)
+[![Latest Release](https://img.shields.io/badge/release-v0.9.6-5365bc?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases/tag/v0.9.6)
 [![Download Windows](https://img.shields.io/badge/Download-Windows-125bcb?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Windows-Setup.exe)
 [![Download Mac](https://img.shields.io/badge/Download-Mac%20%C2%B7%20Apple%20silicon-282d40?style=flat-square&logo=apple&logoColor=white)](https://github.com/KaranAgarwal10/jiwa/releases/latest/download/Jiwa-Mac-AppleSilicon.dmg)
 [![MIT License](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](https://github.com/KaranAgarwal10/jiwa/blob/main/LICENSE)
@@ -28,7 +28,7 @@ Jiwa is an open-source Electron desktop voice assistant that lets you open apps,
 | [Privacy and Security](Privacy-and-Security) | Encryption, local wake word, approval modes, v0.9.4/v0.9.5 IPC, download & persistence hardening, opt-in GA4 analytics, and vulnerability reporting. |
 | [Build and Testing](Build-and-Testing) | Building from source, npm scripts, unit tests, Windows integration checks, and live voice tests. |
 | [Troubleshooting](Troubleshooting) | Solutions for common setup, microphone, API key, pointer, permission, and platform issues. |
-| [Changelog](Changelog) | Release history and highlights from `v0.6.0` through `v0.9.5`. |
+| [Changelog](Changelog) | Release history and highlights from `v0.6.0` through `v0.9.6`. |
 
 ## Quick Start
 
@@ -37,14 +37,13 @@ Jiwa is an open-source Electron desktop voice assistant that lets you open apps,
 3. On Windows, open **Voice → Start AI voice after wake** and click **Enable “Hey Jiwa”**.
 4. Press **Ctrl + Space** anytime to toggle the floating bar, and **Esc** to stop the active task.
 
-## Highlights in v0.9.5
+## Highlights in v0.9.6
 
-- **Security hardening** — HTTPS + `redirect: "error"` + checksum checks in `app/download.js`, `main.js` permission/allowlist/`shell: false` hardening, CSP `base-uri`/`form-action` locks, `codex` `PATH` hardening, and `!app/lab.py` packaging exclusion.
-- **Voice, Hindi/Hinglish & i18n** — Fixed `voice-math` (`ko...se ghata`, `ghata do`, `sath`/`saath`), `jiwa-commands` bare prepositions, `wake.ps1`/`dictate.ps1`, and achieved 571-key parity across `ko`, `zh-Hans`, and `zh-Hant`.
-- **UI, contrast & cross-platform fixes** — Light/dark contrast and accessibility fixes across dashboard and overlays, Intel macOS `arm64` guard in `island.js`, plus `native.js`, `gnome-portal.py`, and `desktop-state` fixes.
-- **CI, packaging & tests** — `release.yml` now gates on `check-dependencies.js` and `npm test`; fixed `dist:linux` AppImage naming, removed missing `opensky.lua`, fixed PS 5.1 parse errors in `verify-windows.ps1`, and eliminated flaky test sleeps.
+- **Keep focus on Windows** — Background window commands (*“In the background, snap Notepad left and minimize Chrome.”*) use no-activate Win32 flags (`SW_SHOWMINNOACTIVE`, `SW_SHOWNOACTIVATE`, `SWP_NOACTIVATE | SWP_NOZORDER`) and skip mouse-drag fallback.
+- **Review a Gmail draft on Windows** — Saying *“Send this email”* routes to `gmail_review`, surfaces recipients (`Check recipients: ...`), and always requires separate manual confirmation even in hands-free mode.
+- **Tests & docs** — Added `test/background-and-gmail-review.test.js` and updated `README.md` and `wiki/`.
 
-See the full [v0.9.5 release notes](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.5.md) or browse the [Changelog](Changelog).
+See the full [v0.9.6 release notes](https://github.com/KaranAgarwal10/jiwa/blob/main/releases/v0.9.6.md) or browse the [Changelog](Changelog).
 
 ---
 
